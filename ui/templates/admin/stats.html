@@ -1,0 +1,27 @@
+<div id="header"><h1>Admin: stats{{if .Board}} for /{{.Board}}/{{end}}</h1>
+<p class="nav">[<a href="{{.Base}}/">Admin home</a>]</p></div>
+<div id="content" class="adminpage stats">
+<form method="get" action="{{.Base}}/stats" class="adminform">
+<div class="row"><label for="s-board">Board</label><select id="s-board" name="board">
+<option value=""{{if not .Board}} selected{{end}}>all boards</option>
+{{range .Boards}}<option value="{{.Name}}"{{if eq .Name $.Board}} selected{{end}}>/{{.Name}}/ {{.Title}}</option>{{end}}
+</select>
+<label for="s-range">Range</label><select id="s-range" name="range">
+{{range .Ranges}}<option value="{{.Name}}"{{if eq .Name $.Range}} selected{{end}}>{{.Name}}</option>{{end}}
+</select>
+<input type="submit" value="Show"></div>
+</form>
+<p class="hint">{{.Series.From.Format "2006-01-02 15:04"}} to {{.Series.To.Format "2006-01-02 15:04"}} UTC, one row per {{.Stepped}}. The last row is still filling. Views count board and thread page loads, including the JSON API.</p>
+<table class="data">
+<tr><th>From (UTC)</th><th>Views</th><th>Threads</th><th>Replies</th></tr>
+{{range .Rows}}
+<tr>
+<td>{{.Label}}</td>
+<td><div class="bar"><div class="fill views" style="width: {{.ViewsPct}}%"></div></div>{{.Views}}</td>
+<td><div class="bar"><div class="fill threads" style="width: {{.ThreadsPct}}%"></div></div>{{.Threads}}</td>
+<td><div class="bar"><div class="fill replies" style="width: {{.RepliesPct}}%"></div></div>{{.Replies}}</td>
+</tr>
+{{end}}
+<tr class="total"><td>Total</td><td>{{.Series.Total.Views}}</td><td>{{.Series.Total.Threads}}</td><td>{{.Series.Total.Replies}}</td></tr>
+</table>
+</div>

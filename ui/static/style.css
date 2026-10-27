@@ -149,3 +149,16 @@ table.data form { display: inline; margin: 0; }
 dl.meta dt { font-weight: bold; float: left; clear: left; width: 6em; }
 dl.meta dd { margin: 0 0 2px 6.5em; }
 .flash { color: #117743; font-weight: bold; }
+
+/* admin stats */
+.stats .adminform select { margin-right: 1em; }
+.stats .hint { font-size: 8pt; color: #7a6a5a; }
+.stats .bar {
+	display: inline-block; width: 8em; height: 0.8em;
+	background: #eee6d8; border: 1px solid #c9b79c;
+	vertical-align: middle; margin-right: 4px;
+}
+.stats .fill { height: 100%; background: #a0785a; }
+.stats .fill.threads { background: #6a8a5a; }
+.stats .fill.replies { background: #5a6a9a; }
+.stats tr.total td { font-weight: bold; background: #e0d3bd; }

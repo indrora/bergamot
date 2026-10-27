@@ -10,6 +10,7 @@
 //	bans.go    - IP / CIDR ban list
 //	hashes.go  - upload hash blocklist
 //	config.go  - in-browser config editor
+//	stats.go   - activity over time (views, threads, replies)
 //
 // Request logging and the metrics monitor live on whichever listener the
 // admin app is on: the public app provides them when the admin app is
@@ -78,6 +79,7 @@ func (a *Admin) NewApp(engine *html.Engine, static []fiber.Handler) *fiber.App {
 	app.Post("/hashes/remove", a.handleHashRemove)
 	app.Get("/config", a.handleConfigForm)
 	app.Post("/config", a.handleConfigSave)
+	app.Get("/stats", a.handleStats)
 	return app
 }
 

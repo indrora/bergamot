@@ -13,6 +13,12 @@ changes; the code should match it.
   (`http` for the per-request access log via the fiberzap middleware,
   `fiber` for Fiber's own log package, `badger`, `config`, `upload`).
   Badger's info-level chatter is demoted to debug.
+- Stats: page views, new threads and new replies are counted per board
+  per UTC hour. Handlers bump an in-memory map; a goroutine flushes it to
+  Badger every 10s (`stat:<board>:<metric>:<hour>` keys) and once more at
+  shutdown, so a crash loses at most ten seconds of counts. The admin
+  stats page zero-fills a 24h/7d/30d series (hourly or daily rows) with
+  CSS bars, or returns the series as JSON.
 - Monitor: the Fiber contrib monitor is mounted app-wide (so every request
   is counted) but only serves its dashboard at `<admin>/monitor`, and only
   to a logged-in moderator; anyone else gets the admin login redirect.

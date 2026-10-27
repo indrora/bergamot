@@ -78,8 +78,10 @@ only shows at `debug`), plus `config` and `upload`.
 ```
 
 A logged-in moderator can open `/admin/monitor` for live runtime and HTTP
-statistics (goroutines, memory, request rates and status classes). The
-same URL with `Accept: application/json` returns the raw snapshot.
+statistics (goroutines, memory, request rates and status classes), and
+`/admin/stats` for page views, new threads and new replies over the last
+24 hours, 7 days or 30 days, per board or across all of them. Both answer
+`Accept: application/json` with the raw data.
 
 See [DESIGN.md](DESIGN.md) for the decisions behind the layout.
 
