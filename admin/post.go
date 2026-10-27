@@ -99,7 +99,7 @@ func (a *Admin) handleAction(c fiber.Ctx) error {
 		return s
 	}
 	logf := func(what string) {
-		a.Log.Info("mod action", "mod", modName, "action", what, "board", b.Name, "post", p.ID, "reason", reason)
+		a.Log.Infow("mod action", "mod", modName, "action", what, "board", b.Name, "post", p.ID, "reason", reason)
 	}
 
 	switch action {

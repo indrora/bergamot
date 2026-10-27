@@ -40,7 +40,7 @@ func (a *Admin) handleBanAdd(c fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
 	ip = ban.IP // normalised by the store
-	a.Log.Info("mod action", "mod", modName, "action", "ban", "ip", ip)
+	a.Log.Infow("mod action", "mod", modName, "action", "ban", "ip", ip)
 	return a.redirectMsg(c, "/bans", "Banned "+ip)
 }
 
@@ -50,6 +50,6 @@ func (a *Admin) handleBanRemove(c fiber.Ctx) error {
 	if err := a.Store.DeleteBan(ip); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
-	a.Log.Info("mod action", "mod", modName, "action", "unban", "ip", ip)
+	a.Log.Infow("mod action", "mod", modName, "action", "unban", "ip", ip)
 	return a.redirectMsg(c, "/bans", "Unbanned "+ip)
 }

@@ -1,11 +1,12 @@
 package server
 
 import (
-	"log/slog"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
+
+	"go.uber.org/zap"
 
 	"github.com/indrora/bergamot/config"
 	"github.com/indrora/bergamot/store"
@@ -36,7 +37,7 @@ func testServer(t *testing.T, board config.Board) *Server {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { st.Close() })
-	return &Server{Cfg: mgr, Store: st, Log: slog.New(slog.NewTextHandler(os.Stderr, nil))}
+	return &Server{Cfg: mgr, Store: st, Log: zap.NewNop().Sugar()}
 }
 
 func mkThread(t *testing.T, s *Server, board string, bumped time.Time, sticky bool) uint64 {

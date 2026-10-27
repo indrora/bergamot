@@ -23,9 +23,9 @@ func (a *Admin) handleConfigSave(c fiber.Ctx) error {
 	modName := a.modName(c)
 	raw := strings.ReplaceAll(c.FormValue("config"), "\r\n", "\n")
 	if err := a.Cfg.Save([]byte(raw)); err != nil {
-		a.Log.Warn("config save rejected", "mod", modName, "err", err)
+		a.Log.Warnw("config save rejected", "mod", modName, "err", err)
 		return c.Redirect().Status(fiber.StatusSeeOther).To(a.url("/config?err=" + url.QueryEscape(err.Error())))
 	}
-	a.Log.Info("config saved", "mod", modName)
+	a.Log.Infow("config saved", "mod", modName)
 	return a.redirectMsg(c, "/config", "Saved and reloaded.")
 }

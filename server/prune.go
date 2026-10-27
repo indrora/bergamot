@@ -12,7 +12,7 @@ func (s *Server) Prune(now time.Time) {
 		b := &cfg.Boards[i]
 		threads, err := s.Store.ListThreads(b.Name, false)
 		if err != nil {
-			s.Log.Error("prune: list threads", "board", b.Name, "err", err)
+			s.Log.Errorw("prune: list threads", "board", b.Name, "err", err)
 			continue
 		}
 		limit := b.Pages * b.ThreadsPerPage
@@ -36,10 +36,10 @@ func (s *Server) Prune(now time.Time) {
 			t.Hidden = true
 			t.HiddenReason = reason + " " + now.UTC().Format(time.RFC3339)
 			if err := s.Store.PutThread(t); err != nil {
-				s.Log.Error("prune: hide thread", "board", b.Name, "thread", t.ID, "err", err)
+				s.Log.Errorw("prune: hide thread", "board", b.Name, "thread", t.ID, "err", err)
 				continue
 			}
-			s.Log.Info("thread hidden", "board", b.Name, "thread", t.ID, "reason", reason)
+			s.Log.Infow("thread hidden", "board", b.Name, "thread", t.ID, "reason", reason)
 		}
 	}
 }

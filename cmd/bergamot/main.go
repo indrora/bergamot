@@ -13,7 +13,6 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"log/slog"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -21,7 +20,11 @@ import (
 	"syscall"
 	"time"
 
+	fiberzap "github.com/gofiber/contrib/v3/zap"
 	"github.com/gofiber/fiber/v3"
+	fiberlog "github.com/gofiber/fiber/v3/log"
+	"go.uber.org/zap"
+	"go.uber.org/zap/zapcore"
 	"golang.org/x/crypto/bcrypt"
 
 	"github.com/indrora/bergamot/admin"
@@ -106,63 +109,79 @@ func initInstance(dir string) int {
 	return 0
 }
 
-func newLogger(path, level string) (*slog.Logger, func(), error) {
-	var lvl slog.Level
+// newLogger builds the process logger: console-style lines to stderr or
+// to the --logfile, filtered at --loglevel. Everything in the binary
+// (our own code, Fiber internals, the request log, Badger) hangs off this
+// one logger. The returned func flushes and closes it.
+func newLogger(path, level string) (*zap.Logger, func(), error) {
+	var lvl zapcore.Level
 	if err := lvl.UnmarshalText([]byte(level)); err != nil {
 		return nil, nil, fmt.Errorf("bad log level %q", level)
 	}
-	var w io.Writer = os.Stderr
+	ws := zapcore.Lock(os.Stderr)
 	closer := func() {}
 	if path != "" {
 		f, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
 		if err != nil {
 			return nil, nil, err
 		}
-		w = f
+		ws = zapcore.Lock(f)
 		closer = func() { _ = f.Close() }
 	}
-	return slog.New(slog.NewTextHandler(w, &slog.HandlerOptions{Level: lvl})), closer, nil
+	enc := zap.NewProductionEncoderConfig()
+	enc.EncodeTime = zapcore.ISO8601TimeEncoder
+	enc.EncodeLevel = zapcore.CapitalLevelEncoder
+	enc.EncodeDuration = zapcore.StringDurationEncoder
+	l := zap.New(zapcore.NewCore(zapcore.NewConsoleEncoder(enc), ws, lvl))
+	return l, func() {
+		_ = l.Sync() // stderr may refuse Sync; nothing to do about it
+		closer()
+	}, nil
 }
 
-// badgerLogger adapts slog to badger's logger interface.
-type badgerLogger struct{ l *slog.Logger }
+// badgerLogger adapts zap to badger's logger interface. Badger's Infof is
+// chatty (compaction, table opens), so it is demoted to debug.
+type badgerLogger struct{ l *zap.SugaredLogger }
 
-func (b badgerLogger) Errorf(f string, a ...any)   { b.l.Error(fmt.Sprintf(strings.TrimSpace(f), a...)) }
-func (b badgerLogger) Warningf(f string, a ...any) { b.l.Warn(fmt.Sprintf(strings.TrimSpace(f), a...)) }
-func (b badgerLogger) Infof(f string, a ...any)    { b.l.Debug(fmt.Sprintf(strings.TrimSpace(f), a...)) }
-func (b badgerLogger) Debugf(f string, a ...any)   { b.l.Debug(fmt.Sprintf(strings.TrimSpace(f), a...)) }
+func (b badgerLogger) Errorf(f string, a ...any)   { b.l.Errorf(strings.TrimSpace(f), a...) }
+func (b badgerLogger) Warningf(f string, a ...any) { b.l.Warnf(strings.TrimSpace(f), a...) }
+func (b badgerLogger) Infof(f string, a ...any)    { b.l.Debugf(strings.TrimSpace(f), a...) }
+func (b badgerLogger) Debugf(f string, a ...any)   { b.l.Debugf(strings.TrimSpace(f), a...) }
 
 func run(dir, logFile, logLevel, tmplDir, staticDir, bind, adminBind string) int {
-	log, closeLog, err := newLogger(logFile, logLevel)
+	zl, closeLog, err := newLogger(logFile, logLevel)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
 	defer closeLog()
+	// Fiber's own log package (used by its middleware) goes through zap too.
+	fiberlog.SetLogger(fiberzap.NewLogger(fiberzap.LoggerConfig{SetLogger: zl.Named("fiber")}))
+	log := zl.Sugar()
 
 	cfgPath := filepath.Join(dir, "config.yaml")
 	cfg, err := config.Open(cfgPath)
 	if err != nil {
-		log.Error("config", "err", err)
+		log.Errorw("config", "err", err)
 		return 1
 	}
-	cfg.Logf = func(f string, a ...any) { log.Info(fmt.Sprintf(f, a...)) }
+	cfg.Logf = log.Named("config").Infof
 
-	st, err := store.Open(filepath.Join(dir, "db"), badgerLogger{log})
+	st, err := store.Open(filepath.Join(dir, "db"), badgerLogger{log.Named("badger")})
 	if err != nil {
-		log.Error("store", "err", err)
+		log.Errorw("store", "err", err)
 		return 1
 	}
 	defer st.Close()
 
 	engine, err := ui.Engine(tmplDir)
 	if err != nil {
-		log.Error("templates", "err", err)
+		log.Errorw("templates", "err", err)
 		return 1
 	}
 	static, err := server.NewStatic(staticDir, filepath.Join(dir, "static"))
 	if err != nil {
-		log.Error("static", "err", err)
+		log.Errorw("static", "err", err)
 		return 1
 	}
 
@@ -172,7 +191,7 @@ func run(dir, logFile, logLevel, tmplDir, staticDir, bind, adminBind string) int
 		Uploads: &upload.Pipeline{
 			Dir:    filepath.Join(dir, "uploads"),
 			Blocks: st,
-			Logf:   func(f string, a ...any) { log.Warn(fmt.Sprintf(f, a...)) },
+			Logf:   log.Named("upload").Warnf,
 		},
 		Log: log,
 	}
@@ -195,12 +214,12 @@ func run(dir, logFile, logLevel, tmplDir, staticDir, bind, adminBind string) int
 
 	errc := make(chan error, 2)
 	go func() {
-		log.Info("listening", "addr", bind, "instance", dir)
+		log.Infow("listening", "addr", bind, "instance", dir)
 		errc <- app.Listen(bind, fiber.ListenConfig{DisableStartupMessage: true})
 	}()
 	if adminBind != "" {
 		go func() {
-			log.Info("admin listening", "addr", adminBind)
+			log.Infow("admin listening", "addr", adminBind)
 			errc <- adminApp.Listen(adminBind, fiber.ListenConfig{DisableStartupMessage: true})
 		}()
 	}
@@ -211,11 +230,11 @@ func run(dir, logFile, logLevel, tmplDir, staticDir, bind, adminBind string) int
 	select {
 	case err := <-errc:
 		if err != nil {
-			log.Error("listen", "err", err)
+			log.Errorw("listen", "err", err)
 			code = 1
 		}
 	case sig := <-sigc:
-		log.Info("shutting down", "signal", sig.String())
+		log.Infow("shutting down", "signal", sig.String())
 	}
 	close(done)
 	_ = app.ShutdownWithTimeout(5 * time.Second)

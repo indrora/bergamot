@@ -8,6 +8,11 @@ changes; the code should match it.
 - Single Go binary. Web framework: Fiber v3 (fasthttp underneath, so no
   `net/http` handlers or `http.FileServer`).
 - Storage: Badger v4 for posts and metadata; uploads live as files on disk.
+- Logging: one zap logger for the whole process, console-encoded to stderr
+  or `--logfile`, filtered by `--loglevel`. Sub-loggers are named by source
+  (`http` for the per-request access log via the fiberzap middleware,
+  `fiber` for Fiber's own log package, `badger`, `config`, `upload`).
+  Badger's info-level chatter is demoted to debug.
 - Monitor: the Fiber contrib monitor is mounted app-wide (so every request
   is counted) but only serves its dashboard at `<admin>/monitor`, and only
   to a logged-in moderator; anyone else gets the admin login redirect.

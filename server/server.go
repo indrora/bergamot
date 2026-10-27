@@ -6,7 +6,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"log/slog"
 	"net"
 	"os"
 	"strconv"
@@ -17,6 +16,7 @@ import (
 	"github.com/gofiber/fiber/v3/middleware/recover"
 	"github.com/gofiber/fiber/v3/middleware/static"
 	"github.com/gofiber/template/html/v3"
+	"go.uber.org/zap"
 
 	"github.com/indrora/bergamot/auth"
 	"github.com/indrora/bergamot/config"
@@ -36,7 +36,7 @@ type Server struct {
 	Cfg     *config.Manager
 	Store   *store.Store
 	Uploads *upload.Pipeline
-	Log     *slog.Logger
+	Log     *zap.SugaredLogger
 	// AdminBase is the URL prefix of the admin UI on this listener, or
 	// empty when it is served elsewhere.
 	AdminBase string
@@ -56,11 +56,13 @@ func (s *Server) NewApp(engine *html.Engine, static []fiber.Handler, adminApp *f
 		ServerHeader: "bergamot",
 		// Startup banner is disabled in ListenConfig (see cmd/bergamot).
 	})
-	// The monitor counts everything below it and must be outside recover
-	// so a panic registers as a 5xx.
+	// Order matters here. The monitor counts everything below it and must
+	// be outside recover so a panic registers as a 5xx; the request log
+	// sits next so it records the final status; then recover.
 	if adminApp != nil && s.AdminBase != "" {
 		app.Use(s.Monitor(s.AdminBase + "/monitor"))
 	}
+	app.Use(s.RequestLog())
 	app.Use(recover.New())
 	app.Use(s.sessionMiddleware)
 
@@ -222,7 +224,7 @@ func (s *Server) errorHandler(c fiber.Ctx, err error) error {
 		status, msg = fiber.StatusNotFound, "Not found."
 	}
 	if status >= 500 && s.Log != nil {
-		s.Log.Error("request failed", "path", c.Path(), "err", err)
+		s.Log.Errorw("request failed", "path", c.Path(), "err", err)
 	}
 	c.Status(status)
 	if WantsJSON(c) {

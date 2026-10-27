@@ -368,7 +368,7 @@ func (s *Server) handlePost(c fiber.Ctx) error {
 			return err
 		}
 		keep = true
-		s.Log.Info("new thread", "board", b.Name, "id", id, "ip", ip)
+		s.Log.Infow("new thread", "board", b.Name, "id", id, "ip", ip)
 		if WantsJSON(c) {
 			return c.Status(fiber.StatusCreated).JSON(fiber.Map{
 				"id": id, "thread": id, "board": b.Name, "url": threadHref(b.Name, id),
@@ -383,7 +383,7 @@ func (s *Server) handlePost(c fiber.Ctx) error {
 		return err
 	}
 	keep = true
-	s.Log.Info("new reply", "board", b.Name, "thread", thread.ID, "id", id, "ip", ip)
+	s.Log.Infow("new reply", "board", b.Name, "thread", thread.ID, "id", id, "ip", ip)
 	if WantsJSON(c) {
 		return c.Status(fiber.StatusCreated).JSON(fiber.Map{
 			"id": id, "thread": thread.ID, "board": b.Name,

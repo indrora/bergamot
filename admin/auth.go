@@ -33,7 +33,7 @@ func (a *Admin) handleLogin(c fiber.Ctx) error {
 		hash = mod.PasswordHash
 	}
 	if err := bcrypt.CompareHashAndPassword([]byte(hash), []byte(pass)); err != nil || !ok {
-		a.Log.Warn("admin login failed", "name", name, "ip", server.ClientIP(c, cfg))
+		a.Log.Warnw("admin login failed", "name", name, "ip", server.ClientIP(c, cfg))
 		return c.Redirect().Status(fiber.StatusSeeOther).To(a.url("/login?err=1"))
 	}
 	c.Cookie(&fiber.Cookie{
@@ -44,7 +44,7 @@ func (a *Admin) handleLogin(c fiber.Ctx) error {
 		SameSite: "Lax",
 		Expires:  time.Now().Add(auth.SessionTTL),
 	})
-	a.Log.Info("admin login", "name", name, "ip", server.ClientIP(c, cfg))
+	a.Log.Infow("admin login", "name", name, "ip", server.ClientIP(c, cfg))
 	return c.Redirect().Status(fiber.StatusSeeOther).To(a.url("/"))
 }
 

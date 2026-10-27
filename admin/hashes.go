@@ -28,7 +28,7 @@ func (a *Admin) handleHashAdd(c fiber.Ctx) error {
 	if err := a.Store.PutHashBlock(hb); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
-	a.Log.Info("mod action", "mod", modName, "action", "blockhash", "hash", h)
+	a.Log.Infow("mod action", "mod", modName, "action", "blockhash", "hash", h)
 	return a.redirectMsg(c, "/hashes", "Blocked.")
 }
 
@@ -38,6 +38,6 @@ func (a *Admin) handleHashRemove(c fiber.Ctx) error {
 	if err := a.Store.DeleteHashBlock(h); err != nil {
 		return err
 	}
-	a.Log.Info("mod action", "mod", modName, "action", "unblockhash", "hash", h)
+	a.Log.Infow("mod action", "mod", modName, "action", "unblockhash", "hash", h)
 	return a.redirectMsg(c, "/hashes", "Unblocked.")
 }

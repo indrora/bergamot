@@ -11,10 +11,10 @@
 //	hashes.go  - upload hash blocklist
 //	config.go  - in-browser config editor
 //
-// The metrics monitor lives on whichever listener the admin app is on:
-// the public app provides it when the admin app is mounted there (see
-// server.NewApp), and NewApp adds it itself when it runs standalone on
-// --admin-bind.
+// Request logging and the metrics monitor live on whichever listener the
+// admin app is on: the public app provides them when the admin app is
+// mounted there (see server.NewApp), and NewApp adds them itself when it
+// runs standalone on --admin-bind.
 package admin
 
 import (
@@ -51,8 +51,9 @@ func (a *Admin) NewApp(engine *html.Engine, static []fiber.Handler) *fiber.App {
 		ServerHeader: "bergamot",
 	})
 	if a.Base == "" {
-		// Standalone listener: nothing above us provides this.
+		// Standalone listener: nothing above us provides these.
 		app.Use(a.Monitor("/monitor"))
+		app.Use(a.RequestLog())
 	}
 	app.Use(recover.New())
 	for _, h := range static {
@@ -143,7 +144,7 @@ func (a *Admin) errorHandler(c fiber.Ctx, err error) error {
 		status, msg = fiber.StatusNotFound, "Not found."
 	}
 	if status >= 500 {
-		a.Log.Error("admin request failed", "path", c.Path(), "err", err)
+		a.Log.Errorw("admin request failed", "path", c.Path(), "err", err)
 	}
 	c.Status(status)
 	data := a.base(c)
