@@ -18,6 +18,10 @@ Boards are at `/<name>/`, the moderator UI at `/admin/` (or on its own
 address with `--admin-bind`). The config file is reloaded live when it
 changes, whether from the admin UI or a text editor.
 
+For development, `.claude/launch.json` runs the server with `go run` on
+port 8080 against a local `instance/` directory (ignored by git). Create
+it first with `--init`.
+
 ## configuration
 
 ```yaml
@@ -60,15 +64,33 @@ Posts carry both the raw `body` and the rendered `html`. `POST /<board>/post`
 answers `201 {"id","thread","board","url"}` instead of a redirect, and errors
 come back as `{"error","status"}` with the matching HTTP status.
 
+## logging and monitoring
+
+Everything logs through one [zap](https://github.com/uber-go/zap) logger:
+console-style lines to stderr, or to `--logfile`, filtered at `--loglevel`
+(`debug`, `info`, `warn`, `error`). Lines are tagged by source: `http` is
+the per-request access log (2xx/3xx at info, 4xx at warn, 5xx at error),
+`fiber` is the framework's own logging, `badger` the database (its chatter
+only shows at `debug`), plus `config` and `upload`.
+
+```
+2026-10-27T12:33:44.923-0700  INFO  http  request  {"latency": "3.7ms", "status": 200, "method": "GET", "url": "/b/", "ip": "127.0.0.1"}
+```
+
+A logged-in moderator can open `/admin/monitor` for live runtime and HTTP
+statistics (goroutines, memory, request rates and status classes). The
+same URL with `Accept: application/json` returns the raw snapshot.
+
 See [DESIGN.md](DESIGN.md) for the decisions behind the layout.
 
 # design
 
  - `server/` - primary server tooling.
- - `admin/`  - Administation tooling. 
+ - `admin/`  - Moderator web interface.
  - `ui/`     - UI rendering incl. template/html templates
 
-Database: https://github.com/dgraph-io/badger 
+Web framework: [Fiber v3](https://gofiber.io). Database:
+[Badger v4](https://github.com/dgraph-io/badger).
 
 
 
