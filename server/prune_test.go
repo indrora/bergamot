@@ -54,7 +54,7 @@ func mkThread(t *testing.T, s *Server, board string, bumped time.Time, sticky bo
 }
 
 func TestPruneAge(t *testing.T) {
-	s := testServer(t, config.Board{Name: "a", MaxAge: time.Hour, Grace: time.Hour})
+	s := testServer(t, config.Board{Name: "a", BoardSettings: config.BoardSettings{MaxAge: time.Hour, Grace: time.Hour}})
 	now := time.Now()
 	old := mkThread(t, s, "a", now.Add(-2*time.Hour), false)
 	fresh := mkThread(t, s, "a", now.Add(-time.Minute), false)
@@ -72,7 +72,7 @@ func TestPruneAge(t *testing.T) {
 }
 
 func TestPruneThreadMaxAgeShorter(t *testing.T) {
-	s := testServer(t, config.Board{Name: "a", MaxAge: 0})
+	s := testServer(t, config.Board{Name: "a"})
 	now := time.Now()
 	id := mkThread(t, s, "a", now.Add(-30*time.Minute), false)
 	th, _ := s.Store.GetThread("a", id)
@@ -88,7 +88,7 @@ func TestPruneThreadMaxAgeShorter(t *testing.T) {
 }
 
 func TestPrunePageLimitWithGrace(t *testing.T) {
-	s := testServer(t, config.Board{Name: "a", ThreadsPerPage: 1, Pages: 2, Grace: time.Hour})
+	s := testServer(t, config.Board{Name: "a", BoardSettings: config.BoardSettings{ThreadsPerPage: 1, Pages: 2, Grace: time.Hour}})
 	now := time.Now()
 	// Three threads; only two fit. The oldest falls off.
 	oldest := mkThread(t, s, "a", now.Add(-3*time.Hour), false)

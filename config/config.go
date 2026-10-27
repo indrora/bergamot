@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -22,19 +23,18 @@ type Config struct {
 	// TrustProxy enables reading the client IP from X-Forwarded-For.
 	TrustProxy bool `yaml:"trust_proxy"`
 
-	Boards     []Board     `yaml:"boards"`
+	// BoardDefaults applies to every board unless the board overrides it.
+	BoardDefaults BoardSettings `yaml:"board_defaults"`
+	// Boards lists the boards. Each entry needs a name; every other key
+	// is optional and falls back to BoardDefaults.
+	Boards []Board `yaml:"boards"`
+
 	Moderators []Moderator `yaml:"moderators"`
 	Uploads    Uploads     `yaml:"uploads"`
 }
 
-// Board configures one board.
-type Board struct {
-	// Name is the URL slug, e.g. "b". Letters, digits, dashes only.
-	Name  string `yaml:"name"`
-	Title string `yaml:"title"`
-	// Description is shown under the board title.
-	Description string `yaml:"description"`
-
+// BoardSettings are the tunables shared between board_defaults and boards.
+type BoardSettings struct {
 	ThreadsPerPage int `yaml:"threads_per_page"`
 	Pages          int `yaml:"pages"`
 	// BumpLimit is the number of replies after which a thread stops bumping.
@@ -52,6 +52,32 @@ type Board struct {
 	RequireFileForThread bool `yaml:"require_file_for_thread"`
 	// AllowedMIME restricts uploads on this board; empty allows all.
 	AllowedMIME []string `yaml:"allowed_mime"`
+	// CSS is an extra stylesheet linked after the default one. A bare
+	// filename is served from /static/ (the instance's static/ directory
+	// is checked first); a value starting with "/" or "http" is used as is.
+	CSS string `yaml:"css"`
+}
+
+// Board configures one board: its identity plus resolved settings.
+type Board struct {
+	// Name is the URL slug, e.g. "b". Letters, digits, dashes only.
+	Name  string `yaml:"name"`
+	Title string `yaml:"title"`
+	// Description is shown under the board title.
+	Description string `yaml:"description"`
+
+	BoardSettings `yaml:",inline"`
+}
+
+// CSSHref returns the URL for the board's extra stylesheet, or "".
+func (b *Board) CSSHref() string {
+	if b == nil || b.CSS == "" {
+		return ""
+	}
+	if strings.HasPrefix(b.CSS, "/") || strings.HasPrefix(b.CSS, "http://") || strings.HasPrefix(b.CSS, "https://") {
+		return b.CSS
+	}
+	return "/static/" + b.CSS
 }
 
 // Moderator is an admin login.
@@ -75,21 +101,28 @@ type Uploads struct {
 	FilterTimeout time.Duration `yaml:"filter_timeout"`
 }
 
+// DefaultBoardSettings are the built-in fallbacks under board_defaults.
+func DefaultBoardSettings() BoardSettings {
+	return BoardSettings{
+		ThreadsPerPage: 10,
+		Pages:          10,
+		BumpLimit:      300,
+		MaxAge:         0,
+		Grace:          24 * time.Hour,
+		RepliesShown:   3,
+		MaxBody:        4000,
+	}
+}
+
 // Default returns a sensible starting configuration.
 func Default() *Config {
 	return &Config{
-		SiteName: "bergamot",
+		SiteName:      "bergamot",
+		BoardDefaults: DefaultBoardSettings(),
 		Boards: []Board{{
-			Name:           "b",
-			Title:          "Random",
-			Description:    "The default board.",
-			ThreadsPerPage: 10,
-			Pages:          10,
-			BumpLimit:      300,
-			MaxAge:         0,
-			Grace:          24 * time.Hour,
-			RepliesShown:   3,
-			MaxBody:        4000,
+			Name:        "b",
+			Title:       "Random",
+			Description: "The default board.",
 		}},
 		Uploads: Uploads{
 			MaxSize:       8 << 20,
@@ -97,6 +130,45 @@ func Default() *Config {
 			FilterTimeout: 30 * time.Second,
 		},
 	}
+}
+
+// UnmarshalYAML decodes the config so that each board starts from
+// board_defaults and only the keys it mentions override them. Decoding a
+// node into a pre-populated struct leaves absent keys alone, which is what
+// makes explicit zero values (max_age: 0) work as overrides.
+func (c *Config) UnmarshalYAML(n *yaml.Node) error {
+	// Mirror of Config with boards left as raw nodes. Listed out rather
+	// than inlined because yaml.v3 rejects a duplicated "boards" key.
+	aux := struct {
+		SiteName      string        `yaml:"site_name"`
+		Secret        string        `yaml:"secret"`
+		TrustProxy    bool          `yaml:"trust_proxy"`
+		BoardDefaults BoardSettings `yaml:"board_defaults"`
+		Boards        []yaml.Node   `yaml:"boards"`
+		Moderators    []Moderator   `yaml:"moderators"`
+		Uploads       Uploads       `yaml:"uploads"`
+	}{
+		// Start from built-in defaults so a missing board_defaults works.
+		BoardDefaults: DefaultBoardSettings(),
+	}
+	if err := n.Decode(&aux); err != nil {
+		return err
+	}
+	c.SiteName = aux.SiteName
+	c.Secret = aux.Secret
+	c.TrustProxy = aux.TrustProxy
+	c.BoardDefaults = aux.BoardDefaults
+	c.Moderators = aux.Moderators
+	c.Uploads = aux.Uploads
+	c.Boards = make([]Board, 0, len(aux.Boards))
+	for i := range aux.Boards {
+		b := Board{BoardSettings: c.BoardDefaults}
+		if err := aux.Boards[i].Decode(&b); err != nil {
+			return fmt.Errorf("board %d: %w", i, err)
+		}
+		c.Boards = append(c.Boards, b)
+	}
+	return nil
 }
 
 // Validate checks the configuration for problems that would break the server
@@ -140,6 +212,9 @@ func (c *Config) Validate() error {
 		}
 		if b.Title == "" {
 			b.Title = b.Name
+		}
+		if strings.Contains(b.CSS, "..") {
+			return fmt.Errorf("board %q: css must not contain '..'", b.Name)
 		}
 	}
 	for i, m := range c.Moderators {
@@ -316,17 +391,57 @@ func (m *Manager) Watch(interval time.Duration, done <-chan struct{}) {
 	}
 }
 
-// WriteDefault writes a fresh default config with the given secret. It
+// defaultTemplate is written by --init. It is a template rather than a
+// Marshal of Default() so the file carries comments.
+const defaultTemplate = `# bergamot instance configuration. Reloaded live when this file changes.
+site_name: bergamot
+
+# Salts secure tripcodes and signs moderator sessions. Keep it private.
+secret: %q
+
+# Set to true behind a reverse proxy that sets X-Forwarded-For.
+trust_proxy: false
+
+# Settings every board inherits. A board may override any of these.
+board_defaults:
+  threads_per_page: 10
+  pages: 10
+  bump_limit: 300
+  max_age: 0s        # thread lifetime after its last bump; 0s = forever
+  grace: 24h         # how long a thread lingers after falling off the last page
+  replies_shown: 3
+  max_body: 4000
+  require_file_for_thread: false
+  allowed_mime: []   # empty = allow everything; e.g. ["image/*", "video/webm"]
+  css: ""            # extra stylesheet, e.g. "b.css" -> /static/b.css
+
+boards:
+  - name: b
+    title: Random
+    description: The default board.
+
+# Add moderators with hashes from: bergamot --hash-password
+moderators: []
+#  - name: alice
+#    password_hash: "$2a$10$..."
+#    capcode: Mod
+
+uploads:
+  max_size: 8388608
+  strip_metadata: true
+  filter_script: ""   # run with the temp file path; exit 0 accepts
+  filter_timeout: 30s
+`
+
+// WriteDefault writes a fresh commented config with the given secret. It
 // refuses to overwrite an existing file.
 func WriteDefault(path, secret string) error {
 	if _, err := os.Stat(path); err == nil {
 		return fmt.Errorf("%s already exists", path)
 	}
-	c := Default()
-	c.Secret = secret
-	data, err := yaml.Marshal(c)
-	if err != nil {
-		return err
+	data := fmt.Appendf(nil, defaultTemplate, secret)
+	if _, err := Parse(data); err != nil {
+		return fmt.Errorf("default config does not parse: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
