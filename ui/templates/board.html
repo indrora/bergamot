@@ -1,0 +1,24 @@
+<div id="header">
+<h1>/{{.Board.Name}}/ - {{.Board.Title}}</h1>
+{{if .Board.Description}}<p class="desc">{{.Board.Description}}</p>{{end}}
+</div>
+<div id="content">
+{{template "partials/postform" .}}
+<hr>
+{{range .Threads}}
+<div class="thread" id="t{{.OP.ID}}">
+{{template "partials/post" .OP}}
+{{if .Omitted}}<div class="omitted">{{.Omitted}} replies omitted. <a href="{{.OP.Permalink}}">View thread</a></div>{{end}}
+{{range .Replies}}{{template "partials/post" .}}{{end}}
+<div class="threadlinks">[<a href="/{{$.Board.Name}}/thread/{{.OP.ID}}">Reply</a>]</div>
+</div>
+<hr>
+{{else}}
+<p class="empty">No threads yet.</p>
+<hr>
+{{end}}
+<div class="pages">
+{{range .Pages}}{{if .Current}}<b>[{{.Number}}]</b>{{else}}[<a href="{{.Href}}">{{.Number}}</a>]{{end}} {{end}}
+</div>
+</div>
+<script type="text/javascript" src="/static/board.js"></script>

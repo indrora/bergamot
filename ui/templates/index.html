@@ -1,0 +1,10 @@
+<div id="header">
+<h1>{{.SiteName}}</h1>
+</div>
+<div id="content">
+<ul class="boards">
+{{range .Boards}}
+<li><a href="/{{.Name}}/">/{{.Name}}/ - {{.Title}}</a>{{if .Description}} <span class="desc">{{.Description}}</span>{{end}}</li>
+{{end}}
+</ul>
+</div>

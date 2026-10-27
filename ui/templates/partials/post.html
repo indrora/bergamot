@@ -1,0 +1,19 @@
+<div class="post {{if .IsOP}}op{{else}}reply{{end}}{{if .Hidden}} hidden{{end}}" id="p{{.ID}}">
+<div class="postinfo">
+{{if .Subject}}<span class="subject">{{.Subject}}</span> {{end}}
+<span class="name">{{.Name}}</span>{{if .Trip}}<span class="trip">{{.Trip}}</span>{{end}}{{if .Capcode}} <span class="capcode">## {{.Capcode}}</span>{{end}}
+<span class="time">{{.Time}}</span>
+<span class="postnum"><a href="{{.Permalink}}" title="Link to this post">No.</a><a href="{{.ReplyLink}}" title="Reply to this post" onclick="return quote({{.ID}})">{{.ID}}</a></span>
+{{if .IsOP}}{{if .Sticky}}<span class="icon" title="Sticky">[S]</span>{{end}}{{if .Locked}}<span class="icon" title="Locked">[L]</span>{{end}}{{end}}
+{{if .Hidden}}<span class="icon hiddenmark" title="{{.HiddenReason}}">[hidden]</span>{{end}}
+{{if .Mod}}<span class="modlinks">
+<a href="{{.AdminBase}}/post/{{.Board}}/{{.ID}}">[mod]</a>
+<span class="ipinfo" title="session {{.Session}}">{{.IP}}</span>
+</span>{{end}}
+</div>
+{{if .Upload}}
+<div class="fileinfo">File: <a href="{{.Upload.Href}}" target="_blank">{{.Upload.Name}}</a> ({{fmtSize .Upload.Size}}, {{.Upload.MIME}})</div>
+{{if .Upload.IsImage}}<a href="{{.Upload.Href}}" target="_blank"><img class="thumb" src="{{.Upload.Href}}" alt="{{.Upload.Name}}"></a>{{end}}
+{{end}}
+<div class="body">{{.Body}}</div>
+</div>

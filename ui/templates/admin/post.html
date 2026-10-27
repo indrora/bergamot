@@ -1,0 +1,34 @@
+<div id="header"><h1>Admin: /{{.Board.Name}}/ No.{{.Post.ID}}</h1>
+<p class="nav">[<a href="{{.Base}}/board/{{.Board.Name}}">Board threads</a>] [<a href="{{.ThreadHref}}">View in thread</a>]{{if not .IsOP}} [<a href="{{.Base}}/post/{{.Board.Name}}/{{.Thread.ID}}">OP</a>]{{end}}</p></div>
+<div id="content" class="adminpage">
+{{if .Flash}}<p class="flash">{{.Flash}}</p>{{end}}
+<div class="thread">{{template "partials/post" .View}}</div>
+<dl class="meta">
+<dt>IP</dt><dd>{{.Post.IP}} (hash {{.Post.IPHash}}){{if .Ban}} <b>BANNED</b>: {{.Ban.Reason}}{{end}}</dd>
+<dt>Session</dt><dd>{{.Post.Session}}</dd>
+{{if .Post.Upload}}<dt>Upload</dt><dd>{{.Post.Upload.Name}} {{.Post.Upload.MIME}} sha256 <code>{{.Post.Upload.Hash}}</code></dd>{{end}}
+<dt>Thread</dt><dd>{{.Thread.Replies}} replies, bumped {{.Thread.Bumped.UTC.Format "2006-01-02 15:04:05"}}{{if .Thread.Sticky}}, sticky{{end}}{{if .Thread.Locked}}, locked{{end}}{{if .Thread.Hidden}}, hidden ({{.Thread.HiddenReason}}){{end}}{{if .MaxAge}}, max age {{.MaxAge}}{{end}}</dd>
+</dl>
+
+<form method="post" action="{{.Base}}/post/{{.Board.Name}}/{{.Post.ID}}" class="adminform">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<div class="row"><label for="a-reason">Reason</label><input id="a-reason" type="text" name="reason" size="40"></div>
+<h3>Post</h3>
+<div class="row">
+{{if .Post.Hidden}}<button type="submit" name="action" value="unhide">Unhide post</button>{{else}}<button type="submit" name="action" value="hide">Hide post</button>{{end}}
+{{if not .IsOP}}<button type="submit" name="action" value="delete" onclick="return confirm('Delete this post permanently?')">Delete post</button>{{end}}
+{{if .Post.Upload}}<button type="submit" name="action" value="blockhash">Block file hash</button>{{end}}
+</div>
+<h3>Thread</h3>
+<div class="row">
+{{if .Thread.Hidden}}<button type="submit" name="action" value="thread-unhide">Unhide thread</button>{{else}}<button type="submit" name="action" value="thread-hide">Hide thread</button>{{end}}
+{{if .Thread.Sticky}}<button type="submit" name="action" value="unsticky">Unsticky</button>{{else}}<button type="submit" name="action" value="sticky">Sticky</button>{{end}}
+{{if .Thread.Locked}}<button type="submit" name="action" value="unlock">Unlock</button>{{else}}<button type="submit" name="action" value="lock">Lock</button>{{end}}
+<button type="submit" name="action" value="thread-delete" onclick="return confirm('Delete the whole thread permanently?')">Delete thread</button>
+</div>
+<div class="row"><label for="a-maxage">Max age</label><input id="a-maxage" type="text" name="maxage" value="{{.MaxAge}}" size="10"> <button type="submit" name="action" value="maxage">Set</button> <span class="hint">e.g. 72h; blank for board default</span></div>
+<h3>Poster</h3>
+<div class="row"><label for="a-dur">Ban for</label><input id="a-dur" type="text" name="duration" size="10"> <span class="hint">e.g. 24h; blank = permanent</span>
+{{if .Ban}}<button type="submit" name="action" value="unban">Unban {{.Post.IP}}</button>{{else}}<button type="submit" name="action" value="ban">Ban {{.Post.IP}}</button>{{end}}</div>
+</form>
+</div>

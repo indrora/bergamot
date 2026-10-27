@@ -1,0 +1,11 @@
+<div id="header"><h1>Admin: config</h1><p class="nav">[<a href="{{.Base}}/">Admin home</a>]</p></div>
+<div id="content" class="adminpage">
+{{if .Flash}}<p class="flash">{{.Flash}}</p>{{end}}
+{{if .Error}}<p class="error">Rejected: {{.Error}}</p>{{end}}
+<p class="hint">Editing <code>{{.Path}}</code>. The file is validated before it is written and reloaded live. Durations use Go syntax (<code>72h</code>, <code>30m</code>). Add moderators with a bcrypt hash from <code>bergamot --hash-password</code>.</p>
+<form method="post" action="{{.Base}}/config" class="adminform">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<div class="row"><textarea name="config" rows="30" cols="100">{{.Config}}</textarea></div>
+<div class="row"><input type="submit" value="Save and reload"></div>
+</form>
+</div>

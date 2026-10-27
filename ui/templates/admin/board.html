@@ -1,0 +1,20 @@
+<div id="header"><h1>Admin: /{{.Board.Name}}/</h1>
+<p class="nav">[<a href="{{.Base}}/">Admin home</a>] [<a href="/{{.Board.Name}}/">View board</a>]</p></div>
+<div id="content" class="adminpage">
+{{if .Flash}}<p class="flash">{{.Flash}}</p>{{end}}
+<table class="data">
+<tr><th>No.</th><th>Subject</th><th>Replies</th><th>Bumped</th><th>Flags</th><th></th></tr>
+{{range .Threads}}
+<tr{{if .Hidden}} class="hiddenrow"{{end}}>
+<td><a href="{{.Href}}">{{.ID}}</a></td>
+<td>{{.Subject}}</td>
+<td>{{.Replies}}</td>
+<td>{{.Bumped.UTC.Format "2006-01-02 15:04"}}</td>
+<td>{{if .Sticky}}sticky {{end}}{{if .Locked}}locked {{end}}{{if .Hidden}}hidden ({{.HiddenReason}}){{end}}{{if .MaxAge}} maxage={{.MaxAge}}{{end}}</td>
+<td><a href="{{.ModHref}}">manage</a></td>
+</tr>
+{{else}}
+<tr><td colspan="6">No threads.</td></tr>
+{{end}}
+</table>
+</div>

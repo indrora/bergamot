@@ -1,0 +1,22 @@
+<div id="header"><h1>Admin: blocked upload hashes</h1><p class="nav">[<a href="{{.Base}}/">Admin home</a>]</p></div>
+<div id="content" class="adminpage">
+{{if .Flash}}<p class="flash">{{.Flash}}</p>{{end}}
+<form method="post" action="{{.Base}}/hashes" class="adminform">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<div class="row"><label for="h-hash">SHA-256</label><input id="h-hash" type="text" name="hash" size="70"></div>
+<div class="row"><label for="h-reason">Reason</label><input id="h-reason" type="text" name="reason" size="40"></div>
+<div class="row"><label></label><input type="submit" value="Block"></div>
+</form>
+<table class="data">
+<tr><th>Hash</th><th>Reason</th><th>By</th><th>Created</th><th></th></tr>
+{{range .Hashes}}
+<tr>
+<td><code>{{.Hash}}</code></td><td>{{.Reason}}</td><td>{{.By}}</td>
+<td>{{.Created.UTC.Format "2006-01-02 15:04"}}</td>
+<td><form method="post" action="{{$.Base}}/hashes/remove"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="hash" value="{{.Hash}}"><input type="submit" value="Unblock"></form></td>
+</tr>
+{{else}}
+<tr><td colspan="5">No blocked hashes.</td></tr>
+{{end}}
+</table>
+</div>

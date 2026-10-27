@@ -1,0 +1,9 @@
+<form id="postform" method="post" action="/{{.Board.Name}}/post" enctype="multipart/form-data">
+{{if .Thread}}<input type="hidden" name="thread" value="{{.Thread.ID}}">{{end}}
+<div class="row"><label for="f-name">Name</label><input id="f-name" type="text" name="name" maxlength="80"></div>
+<div class="row"><label for="f-email">Options</label><input id="f-email" type="text" name="email" maxlength="80"> <span class="hint">type <code>sage</code> to reply without bumping</span></div>
+<div class="row"><label for="f-subject">Subject</label><input id="f-subject" type="text" name="subject" maxlength="120"> <input type="submit" value="{{if .Thread}}Reply{{else}}New thread{{end}}"></div>
+<div class="row"><label for="f-body">Comment</label><textarea id="f-body" name="body" rows="6" cols="60"></textarea></div>
+<div class="row"><label for="f-file">File</label><input id="f-file" type="file" name="file"> <span class="hint">max {{fmtSize .MaxUpload}}</span></div>
+<div class="row"><label></label><span class="hint">Markup: &gt;greentext, &gt;&gt;123, [spoiler], [code]. Name#trip or Name##securetrip.</span></div>
+</form>

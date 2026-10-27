@@ -1,0 +1,9 @@
+<div id="header"><h1>Moderator login</h1></div>
+<div id="content">
+{{if .Error}}<p class="error">Login failed.</p>{{end}}
+<form method="post" action="{{.Base}}/login" class="adminform">
+<div class="row"><label for="l-name">Name</label><input id="l-name" type="text" name="name"></div>
+<div class="row"><label for="l-pass">Password</label><input id="l-pass" type="password" name="password"></div>
+<div class="row"><label></label><input type="submit" value="Login"></div>
+</form>
+</div>
