@@ -56,6 +56,11 @@ func (s *Server) NewApp(engine *html.Engine, static []fiber.Handler, adminApp *f
 		ServerHeader: "bergamot",
 		// Startup banner is disabled in ListenConfig (see cmd/bergamot).
 	})
+	// The monitor counts everything below it and must be outside recover
+	// so a panic registers as a 5xx.
+	if adminApp != nil && s.AdminBase != "" {
+		app.Use(s.Monitor(s.AdminBase + "/monitor"))
+	}
 	app.Use(recover.New())
 	app.Use(s.sessionMiddleware)
 

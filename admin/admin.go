@@ -10,6 +10,11 @@
 //	bans.go    - IP / CIDR ban list
 //	hashes.go  - upload hash blocklist
 //	config.go  - in-browser config editor
+//
+// The metrics monitor lives on whichever listener the admin app is on:
+// the public app provides it when the admin app is mounted there (see
+// server.NewApp), and NewApp adds it itself when it runs standalone on
+// --admin-bind.
 package admin
 
 import (
@@ -45,6 +50,10 @@ func (a *Admin) NewApp(engine *html.Engine, static []fiber.Handler) *fiber.App {
 		WriteTimeout: 60 * time.Second,
 		ServerHeader: "bergamot",
 	})
+	if a.Base == "" {
+		// Standalone listener: nothing above us provides this.
+		app.Use(a.Monitor("/monitor"))
+	}
 	app.Use(recover.New())
 	for _, h := range static {
 		app.Use("/static", h)

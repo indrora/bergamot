@@ -8,6 +8,10 @@ changes; the code should match it.
 - Single Go binary. Web framework: Fiber v3 (fasthttp underneath, so no
   `net/http` handlers or `http.FileServer`).
 - Storage: Badger v4 for posts and metadata; uploads live as files on disk.
+- Monitor: the Fiber contrib monitor is mounted app-wide (so every request
+  is counted) but only serves its dashboard at `<admin>/monitor`, and only
+  to a logged-in moderator; anyone else gets the admin login redirect.
+  `Accept: application/json` on that URL returns the raw snapshot.
 - Invocation: `bergamot [--logfile FILE] [--loglevel LEVEL] [--templates DIR]
   [--static DIR] [--bind ip:port] [--admin-bind ip:port] INSTANCE_DIR`.
 - `--templates` / `--static` override the embedded defaults. Without them the
