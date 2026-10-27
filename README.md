@@ -5,6 +5,21 @@ Bergamot is a single-executable chan-style message board server. It is intended 
 
 It supports uploads, thread lifetime, upload filtering, etc.
 
+# quick start
+
+```
+go build -o bergamot ./cmd/bergamot
+./bergamot --init ./instance          # writes instance/config.yaml with a random secret
+./bergamot --hash-password            # paste the hash under moderators: in config.yaml
+./bergamot --bind 127.0.0.1:8080 ./instance
+```
+
+Boards are at `/<name>/`, the moderator UI at `/admin/` (or on its own
+address with `--admin-bind`). The config file is reloaded live when it
+changes, whether from the admin UI or a text editor.
+
+See [DESIGN.md](DESIGN.md) for the decisions behind the layout.
+
 # design
 
  - `server/` - primary server tooling.
@@ -20,7 +35,7 @@ Database: https://github.com/dgraph-io/badger
  ```
  bergamot [--logfile FILE] [--loglevel LEVEL]
           [--templates DIR] [--static DIR]
-          [--bind ip:port]  INSTANCE_DIR
+          [--bind ip:port]  [--admin-bind ip:port] INSTANCE_DIR
  ```
 
 INSTANCE_DIR contains all relevant content:

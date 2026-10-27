@@ -77,6 +77,8 @@ prints a hash for pasting into the config.
 
 - Web interface. Mounted at `/admin/` on the public listener, or on its own
   listener when `--admin-bind` is given (separate `fiber.App`, same store).
+  When mounted it must be registered before the board routes, since
+  `/:board/` is a wildcard that would otherwise capture it.
 - Cookie session after bcrypt login.
 - Actions: hide/restore/delete post and thread, ban IP, sticky, lock, set
   thread age limit, manage upload hash blocklist, edit config with reload.
