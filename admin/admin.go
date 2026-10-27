@@ -17,9 +17,9 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/gofiber/fiber/v2"
-	"github.com/gofiber/fiber/v2/middleware/recover"
-	"github.com/gofiber/template/html/v2"
+	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/middleware/recover"
+	"github.com/gofiber/template/html/v3"
 
 	"github.com/indrora/bergamot/auth"
 	"github.com/indrora/bergamot/server"
@@ -37,14 +37,13 @@ type Admin struct {
 // NewApp builds the admin Fiber application.
 func (a *Admin) NewApp(engine *html.Engine, static []fiber.Handler) *fiber.App {
 	app := fiber.New(fiber.Config{
-		Views:                 engine,
-		ViewsLayout:           "layouts/main",
-		BodyLimit:             1 << 20,
-		DisableStartupMessage: true,
-		ErrorHandler:          a.errorHandler,
-		ReadTimeout:           60 * time.Second,
-		WriteTimeout:          60 * time.Second,
-		ServerHeader:          "bergamot",
+		Views:        engine,
+		ViewsLayout:  "layouts/main",
+		BodyLimit:    1 << 20,
+		ErrorHandler: a.errorHandler,
+		ReadTimeout:  60 * time.Second,
+		WriteTimeout: 60 * time.Second,
+		ServerHeader: "bergamot",
 	})
 	app.Use(recover.New())
 	for _, h := range static {
@@ -78,7 +77,7 @@ func (a *Admin) NewApp(engine *html.Engine, static []fiber.Handler) *fiber.App {
 func (a *Admin) url(path string) string { return a.Base + path }
 
 // base returns the template data every admin page starts from.
-func (a *Admin) base(c *fiber.Ctx) fiber.Map {
+func (a *Admin) base(c fiber.Ctx) fiber.Map {
 	cfg := a.Cfg.Get()
 	m := fiber.Map{
 		"SiteName":  cfg.SiteName,
@@ -100,9 +99,9 @@ func (a *Admin) base(c *fiber.Ctx) fiber.Map {
 
 // requireMod gates the moderator routes: no valid session cookie redirects
 // to the login page, and any POST must carry a matching CSRF token.
-func (a *Admin) requireMod(c *fiber.Ctx) error {
+func (a *Admin) requireMod(c fiber.Ctx) error {
 	if _, ok := a.Mod(c); !ok {
-		return c.Redirect(a.url("/login"), fiber.StatusSeeOther)
+		return c.Redirect().Status(fiber.StatusSeeOther).To(a.url("/login"))
 	}
 	if c.Method() == fiber.MethodPost {
 		if !auth.CheckCSRF(a.Cfg.Get().Secret, c.Cookies(auth.CookieName), c.FormValue("csrf")) {
@@ -114,7 +113,7 @@ func (a *Admin) requireMod(c *fiber.Ctx) error {
 
 // modName returns the logged-in moderator's name, or "" when there is none
 // (which should not happen behind requireMod, but the handlers stay safe).
-func (a *Admin) modName(c *fiber.Ctx) string {
+func (a *Admin) modName(c fiber.Ctx) string {
 	if mod, ok := a.Mod(c); ok && mod != nil {
 		return mod.Name
 	}
@@ -123,7 +122,7 @@ func (a *Admin) modName(c *fiber.Ctx) string {
 
 // errorHandler renders errors through the admin error template, hiding
 // internal messages for 5xx and logging them instead.
-func (a *Admin) errorHandler(c *fiber.Ctx, err error) error {
+func (a *Admin) errorHandler(c fiber.Ctx, err error) error {
 	status := fiber.StatusInternalServerError
 	msg := "Something went wrong."
 	if fe, ok := err.(*fiber.Error); ok {
@@ -149,11 +148,11 @@ func (a *Admin) errorHandler(c *fiber.Ctx, err error) error {
 }
 
 // redirectMsg sends the user to path with a flash message.
-func (a *Admin) redirectMsg(c *fiber.Ctx, path, msg string) error {
+func (a *Admin) redirectMsg(c fiber.Ctx, path, msg string) error {
 	if msg != "" {
 		path += "?msg=" + url.QueryEscape(msg)
 	}
-	return c.Redirect(a.url(path), fiber.StatusSeeOther)
+	return c.Redirect().Status(fiber.StatusSeeOther).To(a.url(path))
 }
 
 // parseOptionalDuration reads a form field like "24h". Empty or "0" yields

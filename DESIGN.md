@@ -5,7 +5,7 @@ changes; the code should match it.
 
 ## Runtime
 
-- Single Go binary. Web framework: Fiber v2 (fasthttp underneath, so no
+- Single Go binary. Web framework: Fiber v3 (fasthttp underneath, so no
   `net/http` handlers or `http.FileServer`).
 - Storage: Badger v4 for posts and metadata; uploads live as files on disk.
 - Invocation: `bergamot [--logfile FILE] [--loglevel LEVEL] [--templates DIR]

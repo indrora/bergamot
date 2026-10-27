@@ -3,7 +3,7 @@ package server
 import (
 	"time"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 
 	"github.com/indrora/bergamot/config"
 	"github.com/indrora/bergamot/store"
@@ -15,7 +15,7 @@ import (
 // text/html gets JSON; browsers and bare curl get HTML.
 
 // WantsJSON reports whether the request asked for JSON.
-func WantsJSON(c *fiber.Ctx) bool {
+func WantsJSON(c fiber.Ctx) bool {
 	switch c.Accepts("text/html", "application/json", "text/json") {
 	case "application/json", "text/json":
 		return true

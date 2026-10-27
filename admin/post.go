@@ -6,14 +6,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 
 	"github.com/indrora/bergamot/config"
 	"github.com/indrora/bergamot/store"
 )
 
 // loadPost resolves :board/:id into the post and its thread.
-func (a *Admin) loadPost(c *fiber.Ctx) (*config.Board, *store.Post, *store.Thread, error) {
+func (a *Admin) loadPost(c fiber.Ctx) (*config.Board, *store.Post, *store.Thread, error) {
 	b, ok := a.Cfg.Get().Board(c.Params("board"))
 	if !ok {
 		return nil, nil, nil, fiber.ErrNotFound
@@ -33,7 +33,7 @@ func (a *Admin) loadPost(c *fiber.Ctx) (*config.Board, *store.Post, *store.Threa
 	return b, p, t, nil
 }
 
-func (a *Admin) handlePost(c *fiber.Ctx) error {
+func (a *Admin) handlePost(c fiber.Ctx) error {
 	b, p, t, err := a.loadPost(c)
 	if err != nil {
 		return err
@@ -66,7 +66,7 @@ func (a *Admin) PostView(p *store.Post, t *store.Thread) any {
 // handleAction is the single moderation endpoint. The "action" form field
 // picks the operation; the post page and the inline tools on the public
 // board/thread pages both post here.
-func (a *Admin) handleAction(c *fiber.Ctx) error {
+func (a *Admin) handleAction(c fiber.Ctx) error {
 	b, p, t, err := a.loadPost(c)
 	if err != nil {
 		return err
@@ -86,7 +86,7 @@ func (a *Admin) handleAction(c *fiber.Ctx) error {
 	}
 	finish := func(path, msg string) error {
 		if back != "" {
-			return c.Redirect(back, fiber.StatusSeeOther)
+			return c.Redirect().Status(fiber.StatusSeeOther).To(back)
 		}
 		return a.redirectMsg(c, path, msg)
 	}

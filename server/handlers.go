@@ -10,7 +10,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 
 	"github.com/indrora/bergamot/config"
 	"github.com/indrora/bergamot/store"
@@ -19,7 +19,7 @@ import (
 )
 
 // handleIndex lists the boards.
-func (s *Server) handleIndex(c *fiber.Ctx) error {
+func (s *Server) handleIndex(c fiber.Ctx) error {
 	if WantsJSON(c) {
 		cfg := s.Cfg.Get()
 		boards := make([]*JSONBoard, 0, len(cfg.Boards))
@@ -32,7 +32,7 @@ func (s *Server) handleIndex(c *fiber.Ctx) error {
 }
 
 // board resolves the :board param or 404s.
-func (s *Server) board(c *fiber.Ctx) (*config.Board, error) {
+func (s *Server) board(c fiber.Ctx) (*config.Board, error) {
 	b, ok := s.Cfg.Get().Board(c.Params("board"))
 	if !ok {
 		return nil, fail(fiber.StatusNotFound, "No such board.")
@@ -41,7 +41,7 @@ func (s *Server) board(c *fiber.Ctx) (*config.Board, error) {
 }
 
 // handleBoard renders one page of a board.
-func (s *Server) handleBoard(c *fiber.Ctx) error {
+func (s *Server) handleBoard(c fiber.Ctx) error {
 	b, err := s.board(c)
 	if err != nil {
 		return err
@@ -136,7 +136,7 @@ func (s *Server) handleBoard(c *fiber.Ctx) error {
 }
 
 // handleThread renders a full thread.
-func (s *Server) handleThread(c *fiber.Ctx) error {
+func (s *Server) handleThread(c fiber.Ctx) error {
 	b, err := s.board(c)
 	if err != nil {
 		return err
@@ -151,7 +151,7 @@ func (s *Server) handleThread(c *fiber.Ctx) error {
 	if err != nil {
 		// Allow /b/thread/<reply id> to redirect to the owning thread.
 		if tid, lerr := s.Store.ThreadOf(b.Name, id); lerr == nil && tid != id {
-			return c.Redirect(fmt.Sprintf("%s#p%d", threadHref(b.Name, tid), id), fiber.StatusMovedPermanently)
+			return c.Redirect().Status(fiber.StatusMovedPermanently).To(fmt.Sprintf("%s#p%d", threadHref(b.Name, tid), id))
 		}
 		return fail(fiber.StatusNotFound, "No such thread.")
 	}
@@ -197,7 +197,7 @@ func subjectOr(p *store.Post, alt string) string {
 // handleUpload serves a stored file. The URL is /uploads/<uuid>/<name> and
 // <name> must equal the filename stored with the post; anything else 404s,
 // so a link cannot relabel someone else's file.
-func (s *Server) handleUpload(c *fiber.Ctx) error {
+func (s *Server) handleUpload(c fiber.Ctx) error {
 	id := c.Params("uuid")
 	if len(id) != 36 {
 		return fail(fiber.StatusNotFound, "Not found.")
@@ -231,7 +231,7 @@ func (s *Server) handleUpload(c *fiber.Ctx) error {
 	c.Set("Content-Disposition", mime.FormatMediaType(disp, map[string]string{"filename": u.Name}))
 	c.Set("X-Content-Type-Options", "nosniff")
 	c.Set("Cache-Control", "public, max-age=86400")
-	return c.SendFile(s.Uploads.Path(u), false)
+	return c.SendFile(s.Uploads.Path(u), fiber.SendFile{Compress: false, ByteRange: true})
 }
 
 // --- posting ---------------------------------------------------------------
@@ -252,7 +252,7 @@ func parseOptions(field string) (sage, capcode bool) {
 }
 
 // handlePost creates a thread or a reply.
-func (s *Server) handlePost(c *fiber.Ctx) error {
+func (s *Server) handlePost(c fiber.Ctx) error {
 	b, err := s.board(c)
 	if err != nil {
 		return err
@@ -374,7 +374,7 @@ func (s *Server) handlePost(c *fiber.Ctx) error {
 				"id": id, "thread": id, "board": b.Name, "url": threadHref(b.Name, id),
 			})
 		}
-		return c.Redirect(threadHref(b.Name, id), fiber.StatusSeeOther)
+		return c.Redirect().Status(fiber.StatusSeeOther).To(threadHref(b.Name, id))
 	}
 
 	post.Thread = thread.ID
@@ -390,7 +390,7 @@ func (s *Server) handlePost(c *fiber.Ctx) error {
 			"url": fmt.Sprintf("%s#p%d", threadHref(b.Name, thread.ID), id),
 		})
 	}
-	return c.Redirect(fmt.Sprintf("%s#p%d", threadHref(b.Name, thread.ID), id), fiber.StatusSeeOther)
+	return c.Redirect().Status(fiber.StatusSeeOther).To(fmt.Sprintf("%s#p%d", threadHref(b.Name, thread.ID), id))
 }
 
 func clip(s string, n int) string {

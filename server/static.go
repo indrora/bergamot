@@ -1,11 +1,12 @@
 package server
 
 import (
-	"net/http"
+	"io/fs"
 
 	"github.com/indrora/bergamot/ui"
 )
 
-func staticFS(dir string) (http.FileSystem, error) {
+// staticFS returns the --static override or the embedded assets.
+func staticFS(dir string) (fs.FS, error) {
 	return ui.Static(dir)
 }

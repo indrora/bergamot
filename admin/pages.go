@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 
 	"github.com/indrora/bergamot/config"
 	"github.com/indrora/bergamot/store"
@@ -17,7 +17,7 @@ type boardStat struct {
 	Hidden  int
 }
 
-func (a *Admin) handleDashboard(c *fiber.Ctx) error {
+func (a *Admin) handleDashboard(c fiber.Ctx) error {
 	cfg := a.Cfg.Get()
 	var stats []boardStat
 	for _, b := range cfg.Boards {
@@ -54,7 +54,7 @@ type threadRow struct {
 	Expired bool
 }
 
-func (a *Admin) handleBoard(c *fiber.Ctx) error {
+func (a *Admin) handleBoard(c fiber.Ctx) error {
 	b, ok := a.Cfg.Get().Board(c.Params("board"))
 	if !ok {
 		return fiber.ErrNotFound

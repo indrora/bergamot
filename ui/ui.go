@@ -9,7 +9,7 @@ import (
 	"net/http"
 	"os"
 
-	"github.com/gofiber/template/html/v2"
+	"github.com/gofiber/template/html/v3"
 )
 
 //go:embed templates
@@ -41,18 +41,14 @@ func Engine(dir string) (*html.Engine, error) {
 }
 
 // Static returns the static asset filesystem, embedded or overridden.
-func Static(dir string) (http.FileSystem, error) {
+func Static(dir string) (fs.FS, error) {
 	if dir != "" {
 		if st, err := os.Stat(dir); err != nil || !st.IsDir() {
 			return nil, fmt.Errorf("static dir %q: not a directory", dir)
 		}
-		return http.Dir(dir), nil
+		return os.DirFS(dir), nil
 	}
-	sub, err := fs.Sub(staticFS, "static")
-	if err != nil {
-		return nil, err
-	}
-	return http.FS(sub), nil
+	return fs.Sub(staticFS, "static")
 }
 
 // FormatSize renders a byte count for humans.

@@ -21,7 +21,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 	"golang.org/x/crypto/bcrypt"
 
 	"github.com/indrora/bergamot/admin"
@@ -196,12 +196,12 @@ func run(dir, logFile, logLevel, tmplDir, staticDir, bind, adminBind string) int
 	errc := make(chan error, 2)
 	go func() {
 		log.Info("listening", "addr", bind, "instance", dir)
-		errc <- app.Listen(bind)
+		errc <- app.Listen(bind, fiber.ListenConfig{DisableStartupMessage: true})
 	}()
 	if adminBind != "" {
 		go func() {
 			log.Info("admin listening", "addr", adminBind)
-			errc <- adminApp.Listen(adminBind)
+			errc <- adminApp.Listen(adminBind, fiber.ListenConfig{DisableStartupMessage: true})
 		}()
 	}
 

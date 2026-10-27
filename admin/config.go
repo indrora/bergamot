@@ -4,10 +4,10 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 )
 
-func (a *Admin) handleConfigForm(c *fiber.Ctx) error {
+func (a *Admin) handleConfigForm(c fiber.Ctx) error {
 	data := a.base(c)
 	data["Title"] = "Admin: config"
 	data["Config"] = string(a.Cfg.Raw())
@@ -19,12 +19,12 @@ func (a *Admin) handleConfigForm(c *fiber.Ctx) error {
 // handleConfigSave writes the submitted YAML through the config manager,
 // which validates it and reloads on success. Invalid config is rejected
 // and the error shown on the form; the running config is untouched.
-func (a *Admin) handleConfigSave(c *fiber.Ctx) error {
+func (a *Admin) handleConfigSave(c fiber.Ctx) error {
 	modName := a.modName(c)
 	raw := strings.ReplaceAll(c.FormValue("config"), "\r\n", "\n")
 	if err := a.Cfg.Save([]byte(raw)); err != nil {
 		a.Log.Warn("config save rejected", "mod", modName, "err", err)
-		return c.Redirect(a.url("/config?err="+url.QueryEscape(err.Error())), fiber.StatusSeeOther)
+		return c.Redirect().Status(fiber.StatusSeeOther).To(a.url("/config?err=" + url.QueryEscape(err.Error())))
 	}
 	a.Log.Info("config saved", "mod", modName)
 	return a.redirectMsg(c, "/config", "Saved and reloaded.")

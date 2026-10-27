@@ -4,12 +4,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 
 	"github.com/indrora/bergamot/store"
 )
 
-func (a *Admin) handleBans(c *fiber.Ctx) error {
+func (a *Admin) handleBans(c fiber.Ctx) error {
 	bans, err := a.Store.ListBans()
 	if err != nil {
 		return err
@@ -22,7 +22,7 @@ func (a *Admin) handleBans(c *fiber.Ctx) error {
 }
 
 // handleBanAdd bans a single IP or a CIDR range typed into the bans page.
-func (a *Admin) handleBanAdd(c *fiber.Ctx) error {
+func (a *Admin) handleBanAdd(c fiber.Ctx) error {
 	modName := a.modName(c)
 	ip := strings.TrimSpace(c.FormValue("ip"))
 	if ip == "" {
@@ -44,7 +44,7 @@ func (a *Admin) handleBanAdd(c *fiber.Ctx) error {
 	return a.redirectMsg(c, "/bans", "Banned "+ip)
 }
 
-func (a *Admin) handleBanRemove(c *fiber.Ctx) error {
+func (a *Admin) handleBanRemove(c fiber.Ctx) error {
 	modName := a.modName(c)
 	ip := strings.TrimSpace(c.FormValue("ip"))
 	if err := a.Store.DeleteBan(ip); err != nil {

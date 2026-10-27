@@ -8,16 +8,15 @@ import (
 	"errors"
 	"log/slog"
 	"net"
-	"net/http"
 	"os"
 	"strconv"
 	"strings"
 	"time"
 
-	"github.com/gofiber/fiber/v2"
-	"github.com/gofiber/fiber/v2/middleware/filesystem"
-	"github.com/gofiber/fiber/v2/middleware/recover"
-	"github.com/gofiber/template/html/v2"
+	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/middleware/recover"
+	"github.com/gofiber/fiber/v3/middleware/static"
+	"github.com/gofiber/template/html/v3"
 
 	"github.com/indrora/bergamot/auth"
 	"github.com/indrora/bergamot/config"
@@ -48,14 +47,14 @@ type Server struct {
 // board routes are wildcards and would otherwise capture /admin/.
 func (s *Server) NewApp(engine *html.Engine, static []fiber.Handler, adminApp *fiber.App) *fiber.App {
 	app := fiber.New(fiber.Config{
-		Views:                 engine,
-		ViewsLayout:           "layouts/main",
-		BodyLimit:             int(s.Cfg.Get().Uploads.MaxSize) + 1<<20,
-		DisableStartupMessage: true,
-		ErrorHandler:          s.errorHandler,
-		ReadTimeout:           60 * time.Second,
-		WriteTimeout:          60 * time.Second,
-		ServerHeader:          "bergamot",
+		Views:        engine,
+		ViewsLayout:  "layouts/main",
+		BodyLimit:    int(s.Cfg.Get().Uploads.MaxSize) + 1<<20,
+		ErrorHandler: s.errorHandler,
+		ReadTimeout:  60 * time.Second,
+		WriteTimeout: 60 * time.Second,
+		ServerHeader: "bergamot",
+		// Startup banner is disabled in ListenConfig (see cmd/bergamot).
 	})
 	app.Use(recover.New())
 	app.Use(s.sessionMiddleware)
@@ -63,8 +62,10 @@ func (s *Server) NewApp(engine *html.Engine, static []fiber.Handler, adminApp *f
 	for _, h := range static {
 		app.Use("/static", h)
 	}
+	// Fiber v3 mounts a sub-app through Use; the prefix is stripped before
+	// the admin app sees the path.
 	if adminApp != nil && s.AdminBase != "" {
-		app.Mount(s.AdminBase, adminApp)
+		app.Use(s.AdminBase, adminApp)
 	}
 	app.Get("/", s.handleIndex)
 	app.Get("/uploads/:uuid/:name", s.handleUpload)
@@ -78,14 +79,14 @@ func (s *Server) NewApp(engine *html.Engine, static []fiber.Handler, adminApp *f
 // NewStatic builds the static file handlers, in lookup order: the
 // instance's own static/ directory (if it exists) so an instance can add
 // per-board stylesheets or replace style.css without a rebuild, then the
-// --static override or the embedded files. The filesystem middleware falls
+// --static override or the embedded files. The static middleware falls
 // through on a miss, so registering them in sequence does the right thing.
 func NewStatic(overrideDir, instanceStaticDir string) ([]fiber.Handler, error) {
 	var out []fiber.Handler
 	if instanceStaticDir != "" {
 		if st, err := os.Stat(instanceStaticDir); err == nil && st.IsDir() {
-			out = append(out, filesystem.New(filesystem.Config{
-				Root:   http.Dir(instanceStaticDir),
+			out = append(out, static.New("", static.Config{
+				FS:     os.DirFS(instanceStaticDir),
 				Browse: false,
 				MaxAge: 3600,
 			}))
@@ -95,8 +96,8 @@ func NewStatic(overrideDir, instanceStaticDir string) ([]fiber.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	out = append(out, filesystem.New(filesystem.Config{
-		Root:   fsys,
+	out = append(out, static.New("", static.Config{
+		FS:     fsys,
 		Browse: false,
 		MaxAge: 3600,
 	}))
@@ -106,7 +107,7 @@ func NewStatic(overrideDir, instanceStaticDir string) ([]fiber.Handler, error) {
 // --- request helpers -------------------------------------------------------
 
 // sessionMiddleware ensures every visitor has a session cookie.
-func (s *Server) sessionMiddleware(c *fiber.Ctx) error {
+func (s *Server) sessionMiddleware(c fiber.Ctx) error {
 	sid := c.Cookies(SessionCookie)
 	if !validSession(sid) {
 		sid = newSessionID()
@@ -141,7 +142,7 @@ func validSession(s string) bool {
 }
 
 // SessionID returns the visitor session id for the request.
-func SessionID(c *fiber.Ctx) string {
+func SessionID(c fiber.Ctx) string {
 	if v, ok := c.Locals("sid").(string); ok {
 		return v
 	}
@@ -151,7 +152,7 @@ func SessionID(c *fiber.Ctx) string {
 // ClientIP returns the poster's IP, honouring X-Forwarded-For only when
 // the config says the proxy is trusted. Checked per request so a config
 // reload takes effect immediately.
-func ClientIP(c *fiber.Ctx, cfg *config.Config) string {
+func ClientIP(c fiber.Ctx, cfg *config.Config) string {
 	if cfg != nil && cfg.TrustProxy {
 		if xff := c.Get("X-Forwarded-For"); xff != "" {
 			first := strings.TrimSpace(strings.Split(xff, ",")[0])
@@ -170,7 +171,7 @@ func HashIP(secret, ip string) string {
 }
 
 // Mod returns the logged-in moderator for this request, if any.
-func (s *Server) Mod(c *fiber.Ctx) (*config.Moderator, bool) {
+func (s *Server) Mod(c fiber.Ctx) (*config.Moderator, bool) {
 	cfg := s.Cfg.Get()
 	name, ok := auth.Verify(cfg.Secret, c.Cookies(auth.CookieName), time.Now())
 	if !ok {
@@ -196,7 +197,7 @@ func failBack(status int, msg, back string) error {
 	return &httpError{Status: status, Message: msg, Back: back}
 }
 
-func (s *Server) errorHandler(c *fiber.Ctx, err error) error {
+func (s *Server) errorHandler(c fiber.Ctx, err error) error {
 	status := fiber.StatusInternalServerError
 	msg := "Something went wrong."
 	back := ""
@@ -233,7 +234,7 @@ func (s *Server) errorHandler(c *fiber.Ctx, err error) error {
 }
 
 // base returns the template data every page needs.
-func (s *Server) base(c *fiber.Ctx) fiber.Map {
+func (s *Server) base(c fiber.Ctx) fiber.Map {
 	cfg := s.Cfg.Get()
 	m := fiber.Map{
 		"SiteName":  cfg.SiteName,
@@ -261,7 +262,7 @@ type modCtx struct {
 
 // modContext builds the modCtx for a request. Inline tools need the admin
 // UI on this listener, so Mod is false when AdminBase is empty.
-func (s *Server) modContext(c *fiber.Ctx) modCtx {
+func (s *Server) modContext(c fiber.Ctx) modCtx {
 	if s.AdminBase == "" {
 		return modCtx{}
 	}

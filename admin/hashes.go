@@ -4,12 +4,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 
 	"github.com/indrora/bergamot/store"
 )
 
-func (a *Admin) handleHashes(c *fiber.Ctx) error {
+func (a *Admin) handleHashes(c fiber.Ctx) error {
 	hs, err := a.Store.ListHashBlocks()
 	if err != nil {
 		return err
@@ -20,7 +20,7 @@ func (a *Admin) handleHashes(c *fiber.Ctx) error {
 	return c.Render("admin/hashes", data)
 }
 
-func (a *Admin) handleHashAdd(c *fiber.Ctx) error {
+func (a *Admin) handleHashAdd(c fiber.Ctx) error {
 	modName := a.modName(c)
 	h := strings.ToLower(strings.TrimSpace(c.FormValue("hash")))
 	hb := &store.HashBlock{Hash: h, Reason: strings.TrimSpace(c.FormValue("reason")), By: modName, Created: time.Now()}
@@ -32,7 +32,7 @@ func (a *Admin) handleHashAdd(c *fiber.Ctx) error {
 	return a.redirectMsg(c, "/hashes", "Blocked.")
 }
 
-func (a *Admin) handleHashRemove(c *fiber.Ctx) error {
+func (a *Admin) handleHashRemove(c fiber.Ctx) error {
 	modName := a.modName(c)
 	h := strings.ToLower(strings.TrimSpace(c.FormValue("hash")))
 	if err := a.Store.DeleteHashBlock(h); err != nil {
