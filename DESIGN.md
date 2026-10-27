@@ -22,13 +22,27 @@ INSTANCE_DIR/
   config.yaml      site + board + moderator configuration
   db/              Badger database
   uploads/         <uuid>.<ext> files; original names kept in Badger
+  static/          optional; served at /static/ ahead of the embedded files
 ```
+
+`static/` is how an instance adds per-board stylesheets or replaces
+`style.css` without rebuilding or passing `--static`.
 
 ## Configuration
 
 YAML, hot reloaded. Boards and moderators are defined in it. Admin tooling
 writes the file and the server reloads it; the file is also polled for
 changes so hand edits are picked up without a restart.
+
+Board tunables live under `board_defaults`. A board entry carries its
+`name`, `title` and `description` plus any defaults it wants to override.
+Boards are decoded on top of the defaults, so an explicit `max_age: 0s`
+on a board overrides a non-zero default; only keys that are absent fall
+through. Built-in fallbacks fill anything `board_defaults` leaves out.
+
+Each board may set `css`: a bare filename is linked as `/static/<name>`
+(put the file in the instance's `static/`), a value starting with `/` or
+`http` is linked as is.
 
 Moderator passwords are stored as bcrypt hashes. `bergamot --hash-password`
 prints a hash for pasting into the config.
@@ -91,6 +105,13 @@ when the request carries a valid mod cookie, same as the HTML.
 - Cookie session after bcrypt login.
 - Actions: hide/restore/delete post and thread, ban IP, sticky, lock, set
   thread age limit, manage upload hash blocklist, edit config with reload.
+- In-situ tools: when a moderator is logged in and the admin UI is mounted
+  on the same listener, every post on the board and thread pages carries
+  inline hide/delete/ban buttons (plus sticky/lock on the OP). They post to
+  the same admin action endpoint with a `back` field, which must be a
+  same-site path, and return to where the moderator was.
+- Bans are single IPs or CIDR ranges. Lookup tries the exact IP first,
+  then scans range entries. The post page can ban the poster's /N range.
 
 ## Badger key layout
 

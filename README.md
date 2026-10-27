@@ -18,6 +18,31 @@ Boards are at `/<name>/`, the moderator UI at `/admin/` (or on its own
 address with `--admin-bind`). The config file is reloaded live when it
 changes, whether from the admin UI or a text editor.
 
+## configuration
+
+```yaml
+board_defaults:          # inherited by every board
+  threads_per_page: 10
+  pages: 10
+  bump_limit: 300
+  max_age: 0s            # thread lifetime after last bump; 0s = forever
+  grace: 24h             # how long a thread lingers past the last page
+  css: ""                # extra stylesheet, served from INSTANCE_DIR/static/
+
+boards:
+  - name: b
+    title: Random
+    description: The default board.
+  - name: slow
+    title: Slow board
+    max_age: 720h        # overrides the default
+    css: slow.css        # -> /static/slow.css
+```
+
+Files in `INSTANCE_DIR/static/` are served at `/static/` ahead of the
+built-in assets, so an instance can add board stylesheets or replace
+`style.css` outright. Bans accept single IPs or CIDR ranges.
+
 ## JSON API
 
 Every public page doubles as a JSON endpoint. Send `Accept: application/json`
