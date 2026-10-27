@@ -53,7 +53,8 @@ func (s *Server) handleBoard(c *fiber.Ctx) error {
 			return fail(fiber.StatusNotFound, "No such page.")
 		}
 	}
-	_, mod := s.Mod(c)
+	mc := s.modContext(c)
+	mod := mc.Mod
 	threads, err := s.Store.ListThreads(b.Name, false)
 	if err != nil {
 		return err
@@ -112,20 +113,21 @@ func (s *Server) handleBoard(c *fiber.Ctx) error {
 			continue
 		}
 		resolve := s.resolver(b.Name, 0)
-		tv := &ThreadView{OP: s.postView(posts[0], t, resolve, mod)}
+		tv := &ThreadView{OP: s.postView(posts[0], t, resolve, mc)}
 		replies := posts[1:]
 		if len(replies) > b.RepliesShown {
 			tv.Omitted = len(replies) - b.RepliesShown
 			replies = replies[len(replies)-b.RepliesShown:]
 		}
 		for _, p := range replies {
-			tv.Replies = append(tv.Replies, s.postView(p, nil, resolve, mod))
+			tv.Replies = append(tv.Replies, s.postView(p, nil, resolve, mc))
 		}
 		views = append(views, tv)
 	}
 	data := s.base(c)
 	data["Title"] = "/" + b.Name + "/ - " + b.Title
 	data["Board"] = b
+	data["BoardCSS"] = b.CSSHref()
 	data["Thread"] = nil
 	data["Threads"] = views
 	data["Pages"] = pager(b, total, page)
@@ -143,7 +145,8 @@ func (s *Server) handleThread(c *fiber.Ctx) error {
 	if err != nil {
 		return fail(fiber.StatusNotFound, "No such thread.")
 	}
-	_, mod := s.Mod(c)
+	mc := s.modContext(c)
+	mod := mc.Mod
 	t, err := s.Store.GetThread(b.Name, id)
 	if err != nil {
 		// Allow /b/thread/<reply id> to redirect to the owning thread.
@@ -172,11 +175,12 @@ func (s *Server) handleThread(c *fiber.Ctx) error {
 	data := s.base(c)
 	data["Title"] = subjectOr(posts[0], fmt.Sprintf("Thread No.%d", t.ID))
 	data["Board"] = b
+	data["BoardCSS"] = b.CSSHref()
 	data["Thread"] = t
-	data["OP"] = s.postView(posts[0], t, resolve, mod)
+	data["OP"] = s.postView(posts[0], t, resolve, mc)
 	replies := make([]*PostView, 0, len(posts)-1)
 	for _, p := range posts[1:] {
-		replies = append(replies, s.postView(p, nil, resolve, mod))
+		replies = append(replies, s.postView(p, nil, resolve, mc))
 	}
 	data["Replies"] = replies
 	data["MaxUpload"] = s.Cfg.Get().Uploads.MaxSize
@@ -258,8 +262,8 @@ func (s *Server) handlePost(c *fiber.Ctx) error {
 	now := time.Now()
 	ip := ClientIP(c, cfg)
 
-	// Bans first, before any work is done.
-	if ban, err := s.Store.GetBan(ip); err == nil && ban.Active(now) {
+	// Bans first, before any work is done. Covers single IPs and ranges.
+	if ban, err := s.Store.FindBan(ip, now); err == nil {
 		msg := "You are banned."
 		if ban.Reason != "" {
 			msg += " Reason: " + ban.Reason

@@ -29,7 +29,7 @@ type Admin struct {
 }
 
 // NewApp builds the admin Fiber application.
-func (a *Admin) NewApp(engine *html.Engine, static fiber.Handler) *fiber.App {
+func (a *Admin) NewApp(engine *html.Engine, static []fiber.Handler) *fiber.App {
 	app := fiber.New(fiber.Config{
 		Views:                 engine,
 		ViewsLayout:           "layouts/main",
@@ -41,8 +41,8 @@ func (a *Admin) NewApp(engine *html.Engine, static fiber.Handler) *fiber.App {
 		ServerHeader:          "bergamot",
 	})
 	app.Use(recover.New())
-	if static != nil {
-		app.Use("/static", static)
+	for _, h := range static {
+		app.Use("/static", h)
 	}
 	app.Get("/login", a.handleLoginForm)
 	app.Post("/login", a.handleLogin)
@@ -283,7 +283,7 @@ func (a *Admin) handlePost(c *fiber.Ctx) error {
 		return err
 	}
 	var ban *store.Ban
-	if bn, err := a.Store.GetBan(p.IP); err == nil && bn.Active(time.Now()) {
+	if bn, err := a.Store.FindBan(p.IP, time.Now()); err == nil {
 		ban = bn
 	}
 	data := a.base(c)
@@ -322,6 +322,18 @@ func (a *Admin) handleAction(c *fiber.Ctx) error {
 	self := fmt.Sprintf("/post/%s/%d", b.Name, p.ID)
 	boardPage := "/board/" + b.Name
 	now := time.Now()
+	// Inline tools on the board pages pass "back" so the action returns
+	// there. Only same-site paths are honoured.
+	back := c.FormValue("back")
+	if !strings.HasPrefix(back, "/") || strings.HasPrefix(back, "//") {
+		back = ""
+	}
+	finish := func(path, msg string) error {
+		if back != "" {
+			return c.Redirect(back, fiber.StatusSeeOther)
+		}
+		return a.redirectMsg(c, path, msg)
+	}
 	stamp := func(what string) string {
 		s := what + " by " + modName + " " + now.UTC().Format(time.RFC3339)
 		if reason != "" {
@@ -354,7 +366,7 @@ func (a *Admin) handleAction(c *fiber.Ctx) error {
 		}
 		_ = a.Uploads.Remove(up)
 		logf(action)
-		return a.redirectMsg(c, fmt.Sprintf("/post/%s/%d", b.Name, t.ID), "Post deleted.")
+		return finish(fmt.Sprintf("/post/%s/%d", b.Name, t.ID), "Post deleted.")
 	case "thread-hide":
 		t.Hidden, t.HiddenReason = true, stamp("hidden")
 		if err := a.Store.PutThread(t); err != nil {
@@ -374,7 +386,10 @@ func (a *Admin) handleAction(c *fiber.Ctx) error {
 			_ = a.Uploads.Remove(up)
 		}
 		logf(action)
-		return a.redirectMsg(c, boardPage, "Thread deleted.")
+		if strings.Contains(back, "/thread/") {
+			back = "/" + b.Name + "/" // the thread page no longer exists
+		}
+		return finish(boardPage, "Thread deleted.")
 	case "sticky", "unsticky":
 		t.Sticky = action == "sticky"
 		if err := a.Store.PutThread(t); err != nil {
@@ -400,7 +415,19 @@ func (a *Admin) handleAction(c *fiber.Ctx) error {
 			return err
 		}
 	case "ban":
-		ban := &store.Ban{IP: p.IP, Reason: reason, By: modName, Created: now}
+		target := p.IP
+		// An optional prefix length widens the ban to the poster's range.
+		if v := strings.TrimSpace(c.FormValue("prefix")); v != "" {
+			bits, err := strconv.Atoi(v)
+			if err != nil || bits < 0 || bits > 128 {
+				return fiber.NewError(fiber.StatusBadRequest, "bad prefix length")
+			}
+			target, err = store.NormalizeBanTarget(fmt.Sprintf("%s/%d", p.IP, bits))
+			if err != nil {
+				return fiber.NewError(fiber.StatusBadRequest, err.Error())
+			}
+		}
+		ban := &store.Ban{IP: target, Reason: reason, By: modName, Created: now}
 		if v := strings.TrimSpace(c.FormValue("duration")); v != "" && v != "0" {
 			d, err := time.ParseDuration(v)
 			if err != nil || d <= 0 {
@@ -412,7 +439,12 @@ func (a *Admin) handleAction(c *fiber.Ctx) error {
 			return err
 		}
 	case "unban":
-		if err := a.Store.DeleteBan(p.IP); err != nil {
+		// Lift whichever entry covers this poster, range or exact.
+		target := p.IP
+		if bn, err := a.Store.FindBan(p.IP, now); err == nil {
+			target = bn.IP
+		}
+		if err := a.Store.DeleteBan(target); err != nil {
 			return err
 		}
 	case "blockhash":
@@ -426,7 +458,7 @@ func (a *Admin) handleAction(c *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, "unknown action")
 	}
 	logf(action)
-	return a.redirectMsg(c, self, "Done: "+action)
+	return finish(self, "Done: "+action)
 }
 
 // --- bans ------------------------------------------------------------------
@@ -458,8 +490,9 @@ func (a *Admin) handleBanAdd(c *fiber.Ctx) error {
 		ban.Expires = ban.Created.Add(d)
 	}
 	if err := a.Store.PutBan(ban); err != nil {
-		return err
+		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
+	ip = ban.IP // normalised
 	a.Log.Info("mod action", "mod", mod.Name, "action", "ban", "ip", ip)
 	return a.redirectMsg(c, "/bans", "Banned "+ip)
 }
@@ -468,7 +501,7 @@ func (a *Admin) handleBanRemove(c *fiber.Ctx) error {
 	mod, _ := a.Mod(c)
 	ip := strings.TrimSpace(c.FormValue("ip"))
 	if err := a.Store.DeleteBan(ip); err != nil {
-		return err
+		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
 	a.Log.Info("mod action", "mod", mod.Name, "action", "unban", "ip", ip)
 	return a.redirectMsg(c, "/bans", "Unbanned "+ip)

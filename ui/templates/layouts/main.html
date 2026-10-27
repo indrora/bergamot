@@ -4,6 +4,7 @@
 <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
 <title>{{if .Title}}{{.Title}} - {{end}}{{.SiteName}}</title>
 <link rel="stylesheet" type="text/css" href="/static/style.css?v={{.StaticVer}}">
+{{if .BoardCSS}}<link rel="stylesheet" type="text/css" href="{{.BoardCSS}}?v={{.StaticVer}}">{{end}}
 </head>
 <body{{if .BodyClass}} class="{{.BodyClass}}"{{end}}>
 <div id="boardlist">

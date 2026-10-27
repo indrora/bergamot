@@ -8,6 +8,8 @@ import (
 	"errors"
 	"log/slog"
 	"net"
+	"net/http"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -44,7 +46,7 @@ type Server struct {
 // NewApp builds the public Fiber application. If adminApp is non-nil it is
 // mounted at AdminBase before the board routes, which is required: the
 // board routes are wildcards and would otherwise capture /admin/.
-func (s *Server) NewApp(engine *html.Engine, static fiber.Handler, adminApp *fiber.App) *fiber.App {
+func (s *Server) NewApp(engine *html.Engine, static []fiber.Handler, adminApp *fiber.App) *fiber.App {
 	app := fiber.New(fiber.Config{
 		Views:                 engine,
 		ViewsLayout:           "layouts/main",
@@ -58,7 +60,9 @@ func (s *Server) NewApp(engine *html.Engine, static fiber.Handler, adminApp *fib
 	app.Use(recover.New())
 	app.Use(s.sessionMiddleware)
 
-	app.Use("/static", static)
+	for _, h := range static {
+		app.Use("/static", h)
+	}
 	if adminApp != nil && s.AdminBase != "" {
 		app.Mount(s.AdminBase, adminApp)
 	}
@@ -71,17 +75,32 @@ func (s *Server) NewApp(engine *html.Engine, static fiber.Handler, adminApp *fib
 	return app
 }
 
-// NewStatic builds the static file handler.
-func NewStatic(dir string) (fiber.Handler, error) {
-	fsys, err := staticFS(dir)
+// NewStatic builds the static file handlers, in lookup order: the
+// instance's own static/ directory (if it exists) so an instance can add
+// per-board stylesheets or replace style.css without a rebuild, then the
+// --static override or the embedded files. The filesystem middleware falls
+// through on a miss, so registering them in sequence does the right thing.
+func NewStatic(overrideDir, instanceStaticDir string) ([]fiber.Handler, error) {
+	var out []fiber.Handler
+	if instanceStaticDir != "" {
+		if st, err := os.Stat(instanceStaticDir); err == nil && st.IsDir() {
+			out = append(out, filesystem.New(filesystem.Config{
+				Root:   http.Dir(instanceStaticDir),
+				Browse: false,
+				MaxAge: 3600,
+			}))
+		}
+	}
+	fsys, err := staticFS(overrideDir)
 	if err != nil {
 		return nil, err
 	}
-	return filesystem.New(filesystem.Config{
+	out = append(out, filesystem.New(filesystem.Config{
 		Root:   fsys,
 		Browse: false,
 		MaxAge: 3600,
-	}), nil
+	}))
+	return out, nil
 }
 
 // --- request helpers -------------------------------------------------------
@@ -224,9 +243,34 @@ func (s *Server) base(c *fiber.Ctx) fiber.Map {
 		"Mod":       "",
 		"Title":     "",
 		"BodyClass": "",
+		"BoardCSS":  "",
 	}
 	if mod, ok := s.Mod(c); ok && s.AdminBase != "" {
 		m["Mod"] = mod.Name
 	}
 	return m
+}
+
+// modCtx carries what the post partial needs to render inline mod tools.
+type modCtx struct {
+	Mod  bool
+	CSRF string
+	// Back is where the admin action should return to.
+	Back string
+}
+
+// modContext builds the modCtx for a request. Inline tools need the admin
+// UI on this listener, so Mod is false when AdminBase is empty.
+func (s *Server) modContext(c *fiber.Ctx) modCtx {
+	if s.AdminBase == "" {
+		return modCtx{}
+	}
+	if _, ok := s.Mod(c); !ok {
+		return modCtx{}
+	}
+	return modCtx{
+		Mod:  true,
+		CSRF: auth.CSRF(s.Cfg.Get().Secret, c.Cookies(auth.CookieName)),
+		Back: c.OriginalURL(),
+	}
 }

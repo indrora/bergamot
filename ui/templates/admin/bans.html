@@ -3,13 +3,13 @@
 {{if .Flash}}<p class="flash">{{.Flash}}</p>{{end}}
 <form method="post" action="{{.Base}}/bans" class="adminform">
 <input type="hidden" name="csrf" value="{{.CSRF}}">
-<div class="row"><label for="b-ip">IP</label><input id="b-ip" type="text" name="ip" size="40"></div>
+<div class="row"><label for="b-ip">IP / CIDR</label><input id="b-ip" type="text" name="ip" size="40"> <span class="hint">e.g. 10.1.2.3 or 10.1.0.0/16</span></div>
 <div class="row"><label for="b-reason">Reason</label><input id="b-reason" type="text" name="reason" size="40"></div>
 <div class="row"><label for="b-dur">Duration</label><input id="b-dur" type="text" name="duration" size="10"> <span class="hint">e.g. 24h; blank = permanent</span></div>
 <div class="row"><label></label><input type="submit" value="Ban"></div>
 </form>
 <table class="data">
-<tr><th>IP</th><th>Reason</th><th>By</th><th>Created</th><th>Expires</th><th></th></tr>
+<tr><th>IP / range</th><th>Reason</th><th>By</th><th>Created</th><th>Expires</th><th></th></tr>
 {{range .Bans}}
 <tr>
 <td>{{.IP}}</td><td>{{.Reason}}</td><td>{{.By}}</td>

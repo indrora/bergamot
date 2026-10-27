@@ -82,6 +82,18 @@ ul.boards li { margin: 4px 0; }
 .post .icon { color: #8a3b0c; font-weight: bold; }
 .post .hiddenmark { color: #a00; }
 .post .modlinks { font-size: 8pt; }
+.post .modform { display: inline; margin: 0 0 0 6px; font-size: 8pt; }
+.post .modform button {
+	font-size: 8pt;
+	padding: 0 3px;
+	margin: 0 1px;
+	border: 1px solid #a89880;
+	background: #f5f0e6;
+	color: #6b3f1d;
+	cursor: pointer;
+}
+.post .modform button:hover { background: #e0d3bd; }
+.post .modform button.danger { color: #a00; }
 .post .ipinfo { color: #7a6a5a; }
 .post .fileinfo { font-size: 8pt; color: #7a6a5a; }
 .post .thumb {

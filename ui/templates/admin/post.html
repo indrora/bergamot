@@ -4,7 +4,7 @@
 {{if .Flash}}<p class="flash">{{.Flash}}</p>{{end}}
 <div class="thread">{{template "partials/post" .View}}</div>
 <dl class="meta">
-<dt>IP</dt><dd>{{.Post.IP}} (hash {{.Post.IPHash}}){{if .Ban}} <b>BANNED</b>: {{.Ban.Reason}}{{end}}</dd>
+<dt>IP</dt><dd>{{.Post.IP}} (hash {{.Post.IPHash}}){{if .Ban}} <b>BANNED</b> via {{.Ban.IP}}: {{.Ban.Reason}}{{end}}</dd>
 <dt>Session</dt><dd>{{.Post.Session}}</dd>
 {{if .Post.Upload}}<dt>Upload</dt><dd>{{.Post.Upload.Name}} {{.Post.Upload.MIME}} sha256 <code>{{.Post.Upload.Hash}}</code></dd>{{end}}
 <dt>Thread</dt><dd>{{.Thread.Replies}} replies, bumped {{.Thread.Bumped.UTC.Format "2006-01-02 15:04:05"}}{{if .Thread.Sticky}}, sticky{{end}}{{if .Thread.Locked}}, locked{{end}}{{if .Thread.Hidden}}, hidden ({{.Thread.HiddenReason}}){{end}}{{if .MaxAge}}, max age {{.MaxAge}}{{end}}</dd>
@@ -28,7 +28,8 @@
 </div>
 <div class="row"><label for="a-maxage">Max age</label><input id="a-maxage" type="text" name="maxage" value="{{.MaxAge}}" size="10"> <button type="submit" name="action" value="maxage">Set</button> <span class="hint">e.g. 72h; blank for board default</span></div>
 <h3>Poster</h3>
-<div class="row"><label for="a-dur">Ban for</label><input id="a-dur" type="text" name="duration" size="10"> <span class="hint">e.g. 24h; blank = permanent</span>
-{{if .Ban}}<button type="submit" name="action" value="unban">Unban {{.Post.IP}}</button>{{else}}<button type="submit" name="action" value="ban">Ban {{.Post.IP}}</button>{{end}}</div>
+<div class="row"><label for="a-dur">Ban for</label><input id="a-dur" type="text" name="duration" size="10"> <span class="hint">e.g. 24h; blank = permanent</span></div>
+<div class="row"><label for="a-prefix">Range</label>/<input id="a-prefix" type="text" name="prefix" size="3"> <span class="hint">prefix length to ban the whole range, e.g. 24; blank = this IP only</span></div>
+<div class="row"><label></label>{{if .Ban}}<button type="submit" name="action" value="unban">Unban {{.Ban.IP}}</button>{{else}}<button type="submit" name="action" value="ban">Ban {{.Post.IP}}</button>{{end}}</div>
 </form>
 </div>

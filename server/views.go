@@ -34,6 +34,8 @@ type PostView struct {
 	// Mod-only fields.
 	Mod       bool
 	AdminBase string
+	CSRF      string
+	Back      string
 	IP        string
 	Session   string
 }
@@ -90,7 +92,7 @@ func (s *Server) resolver(board string, current uint64) ui.LinkResolver {
 }
 
 // postView converts a stored post.
-func (s *Server) postView(p *store.Post, t *store.Thread, resolve ui.LinkResolver, mod bool) *PostView {
+func (s *Server) postView(p *store.Post, t *store.Thread, resolve ui.LinkResolver, mc modCtx) *PostView {
 	if p == nil {
 		return nil
 	}
@@ -107,8 +109,10 @@ func (s *Server) postView(p *store.Post, t *store.Thread, resolve ui.LinkResolve
 		Permalink: fmt.Sprintf("%s#p%d", threadHref(p.Board, p.Thread), p.ID),
 		ReplyLink: fmt.Sprintf("%s#f-body", threadHref(p.Board, p.Thread)),
 		Hidden:    p.Hidden,
-		Mod:       mod,
+		Mod:       mc.Mod,
 		AdminBase: s.AdminBase,
+		CSRF:      mc.CSRF,
+		Back:      mc.Back,
 	}
 	if v.Name == "" {
 		v.Name = "Anonymous"
@@ -124,7 +128,7 @@ func (s *Server) postView(p *store.Post, t *store.Thread, resolve ui.LinkResolve
 			v.HiddenReason = t.HiddenReason
 		}
 	}
-	if mod {
+	if mc.Mod {
 		v.IP = p.IP
 		v.Session = p.Session
 	}

@@ -7,8 +7,21 @@
 {{if .IsOP}}{{if .Sticky}}<span class="icon" title="Sticky">[S]</span>{{end}}{{if .Locked}}<span class="icon" title="Locked">[L]</span>{{end}}{{end}}
 {{if .Hidden}}<span class="icon hiddenmark" title="{{.HiddenReason}}">[hidden]</span>{{end}}
 {{if .Mod}}<span class="modlinks">
-<a href="{{.AdminBase}}/post/{{.Board}}/{{.ID}}">[mod]</a>
 <span class="ipinfo" title="session {{.Session}}">{{.IP}}</span>
+<a href="{{.AdminBase}}/post/{{.Board}}/{{.ID}}" title="Full moderation page">[mod]</a>
+{{if .CSRF}}<form class="modform" method="post" action="{{.AdminBase}}/post/{{.Board}}/{{.ID}}">
+<input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="back" value="{{.Back}}">
+{{if .IsOP}}
+{{if .Hidden}}<button type="submit" name="action" value="thread-unhide">unhide</button>{{else}}<button type="submit" name="action" value="thread-hide">hide</button>{{end}}
+{{if .Sticky}}<button type="submit" name="action" value="unsticky">unsticky</button>{{else}}<button type="submit" name="action" value="sticky">sticky</button>{{end}}
+{{if .Locked}}<button type="submit" name="action" value="unlock">unlock</button>{{else}}<button type="submit" name="action" value="lock">lock</button>{{end}}
+<button type="submit" name="action" value="thread-delete" class="danger" onclick="return confirm('Delete the whole thread permanently?')">delete thread</button>
+{{else}}
+{{if .Hidden}}<button type="submit" name="action" value="unhide">unhide</button>{{else}}<button type="submit" name="action" value="hide">hide</button>{{end}}
+<button type="submit" name="action" value="delete" class="danger" onclick="return confirm('Delete this post permanently?')">delete</button>
+{{end}}
+<button type="submit" name="action" value="ban" class="danger" onclick="return confirm('Ban {{.IP}}?')">ban</button>
+</form>{{end}}
 </span>{{end}}
 </div>
 {{if .Upload}}

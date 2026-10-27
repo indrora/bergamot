@@ -160,7 +160,7 @@ func run(dir, logFile, logLevel, tmplDir, staticDir, bind, adminBind string) int
 		log.Error("templates", "err", err)
 		return 1
 	}
-	static, err := server.NewStatic(staticDir)
+	static, err := server.NewStatic(staticDir, filepath.Join(dir, "static"))
 	if err != nil {
 		log.Error("static", "err", err)
 		return 1
