@@ -1,0 +1,102 @@
+# bergamot design notes
+
+Decisions made before the first line of code. Update this file when a decision
+changes; the code should match it.
+
+## Runtime
+
+- Single Go binary. Web framework: Fiber v2 (fasthttp underneath, so no
+  `net/http` handlers or `http.FileServer`).
+- Storage: Badger v4 for posts and metadata; uploads live as files on disk.
+- Invocation: `bergamot [--logfile FILE] [--loglevel LEVEL] [--templates DIR]
+  [--static DIR] [--bind ip:port] [--admin-bind ip:port] INSTANCE_DIR`.
+- `--templates` / `--static` override the embedded defaults. Without them the
+  binary is self-contained.
+- HTTPS is out of scope; put a reverse proxy in front if needed.
+- Rate limiting and captchas are deferred.
+
+## Instance directory
+
+```
+INSTANCE_DIR/
+  config.yaml      site + board + moderator configuration
+  db/              Badger database
+  uploads/         <uuid>.<ext> files; original names kept in Badger
+```
+
+## Configuration
+
+YAML, hot reloaded. Boards and moderators are defined in it. Admin tooling
+writes the file and the server reloads it; the file is also polled for
+changes so hand edits are picked up without a restart.
+
+Moderator passwords are stored as bcrypt hashes. `bergamot --hash-password`
+prints a hash for pasting into the config.
+
+## Boards and threads
+
+- Multiple boards per instance, each with its own post counter.
+- Thread lifetime is governed by all of:
+  - bump limit: past it a thread no longer bumps;
+  - page limit: threads past `pages * threads_per_page` are culled once a
+    grace period has elapsed since their last bump;
+  - age limit: a thread is culled when `now - last_bump` exceeds the board
+    limit or the thread's own limit, whichever is shorter. A thread limit is
+    set by moderators.
+- Culled threads are hidden, not deleted. Moderators still see them and can
+  restore or hard-delete them. Hard delete removes upload files too.
+
+## Posting
+
+- Anonymous by default. Name, subject, body, optional file, `sage` in the
+  email field.
+- Tripcodes: `Name#secret` gives a public trip, `Name##secret` gives a secure
+  trip salted with the instance secret. Trips are SHA-256 based, 10 chars,
+  and intentionally not compatible with DES-crypt tripcodes.
+- Moderators posting while logged in get a capcode.
+- Markup: `>greentext`, `>>123` quote links, auto-linked URLs, `[spoiler]`,
+  `[code]`. Everything else is escaped.
+- Each visitor gets a session ID cookie. It is stored on posts for later
+  analysis and nothing else.
+- Stored per post: IP, hash(IP), session ID, timestamps.
+
+## Uploads
+
+- All file types allowed by default; boards can restrict.
+- Pipeline on upload: size cap, MIME sniff (content, not extension),
+  SHA-256 against the blocklist, optional external filter script, optional
+  metadata strip (JPEG and PNG), then move into place as `<uuid>.<ext>`.
+- Filter script: invoked with the temp file path as the only argument.
+  Exit 0 accepts. Anything else rejects, with stdout used as the reason.
+  Configurable timeout.
+- Served at `/uploads/<uuid>` with the original filename in
+  `Content-Disposition`.
+- Thumbnails are deferred.
+
+## Admin
+
+- Web interface. Mounted at `/admin/` on the public listener, or on its own
+  listener when `--admin-bind` is given (separate `fiber.App`, same store).
+- Cookie session after bcrypt login.
+- Actions: hide/restore/delete post and thread, ban IP, sticky, lock, set
+  thread age limit, manage upload hash blocklist, edit config with reload.
+
+## Badger key layout
+
+```
+seq:<board>                       per-board post counter (badger Sequence)
+thread:<board>:<id>               Thread JSON (id == OP post id)
+post:<board>:<thread>:<id>        Post JSON
+pid:<board>:<id>                  -> thread id, for >>123 lookups
+upload:<uuid>                     Upload JSON (name, mime, size, hash, post)
+hashblock:<sha256hex>             reason string
+ban:<ip>                          Ban JSON
+session:<id>                      first-seen timestamp
+```
+
+IDs are zero-padded in keys so prefix scans come back in order.
+
+## UI
+
+HTML 4.01 strict, CSS2 with a little CSS3, minimal JS, no frames, no tables
+for layout.
