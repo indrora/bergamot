@@ -74,6 +74,14 @@ prints a hash for pasting into the config.
   name is sent in `Content-Disposition`.
 - Thumbnails are deferred.
 
+## JSON API
+
+Content negotiation, not separate routes. `WantsJSON` picks JSON when the
+Accept header prefers `application/json` or `text/json` over `text/html`;
+browsers and bare curl keep getting HTML. The JSON types live in
+`server/json.go`. Moderator-only fields (ip, session, hidden) appear only
+when the request carries a valid mod cookie, same as the HTML.
+
 ## Admin
 
 - Web interface. Mounted at `/admin/` on the public listener, or on its own

@@ -200,6 +200,9 @@ func (s *Server) errorHandler(c *fiber.Ctx, err error) error {
 		s.Log.Error("request failed", "path", c.Path(), "err", err)
 	}
 	c.Status(status)
+	if WantsJSON(c) {
+		return c.JSON(fiber.Map{"error": msg, "status": status})
+	}
 	data := s.base(c)
 	data["Title"] = strconv.Itoa(status)
 	data["Message"] = msg

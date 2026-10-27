@@ -18,6 +18,23 @@ Boards are at `/<name>/`, the moderator UI at `/admin/` (or on its own
 address with `--admin-bind`). The config file is reloaded live when it
 changes, whether from the admin UI or a text editor.
 
+## JSON API
+
+Every public page doubles as a JSON endpoint. Send `Accept: application/json`
+(or `text/json`) and the same URL returns data instead of HTML:
+
+```
+curl -H 'Accept: application/json' http://localhost:8080/            # boards
+curl -H 'Accept: application/json' http://localhost:8080/b/          # page 1
+curl -H 'Accept: application/json' http://localhost:8080/b/2         # page 2
+curl -H 'Accept: application/json' http://localhost:8080/b/thread/17 # a thread
+curl -H 'Accept: application/json' -F thread=17 -F body=hi http://localhost:8080/b/post
+```
+
+Posts carry both the raw `body` and the rendered `html`. `POST /<board>/post`
+answers `201 {"id","thread","board","url"}` instead of a redirect, and errors
+come back as `{"error","status"}` with the matching HTTP status.
+
 See [DESIGN.md](DESIGN.md) for the decisions behind the layout.
 
 # design

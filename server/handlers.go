@@ -20,6 +20,14 @@ import (
 
 // handleIndex lists the boards.
 func (s *Server) handleIndex(c *fiber.Ctx) error {
+	if WantsJSON(c) {
+		cfg := s.Cfg.Get()
+		boards := make([]*JSONBoard, 0, len(cfg.Boards))
+		for i := range cfg.Boards {
+			boards = append(boards, jsonBoard(&cfg.Boards[i]))
+		}
+		return c.JSON(fiber.Map{"site": cfg.SiteName, "boards": boards})
+	}
 	return c.Render("index", s.base(c))
 }
 
@@ -63,6 +71,36 @@ func (s *Server) handleBoard(c *fiber.Ctx) error {
 	end := start + b.ThreadsPerPage
 	if end > total {
 		end = total
+	}
+	if WantsJSON(c) {
+		out := make([]*JSONThread, 0, end-start)
+		for _, t := range threads[start:end] {
+			posts, err := s.Store.ListPosts(b.Name, t.ID, false)
+			if err != nil {
+				return err
+			}
+			if len(posts) == 0 {
+				continue
+			}
+			omitted := 0
+			if replies := len(posts) - 1; replies > b.RepliesShown {
+				omitted = replies - b.RepliesShown
+				posts = append(posts[:1:1], posts[len(posts)-b.RepliesShown:]...)
+			}
+			jt := s.jsonThread(t, posts, s.resolver(b.Name, 0), mod)
+			jt.Omitted = omitted
+			out = append(out, jt)
+		}
+		pages := (total + b.ThreadsPerPage - 1) / b.ThreadsPerPage
+		if pages < 1 {
+			pages = 1
+		}
+		return c.JSON(fiber.Map{
+			"board":   jsonBoard(b),
+			"page":    page,
+			"pages":   pages,
+			"threads": out,
+		})
 	}
 	views := make([]*ThreadView, 0, end-start)
 	for _, t := range threads[start:end] {
@@ -125,6 +163,12 @@ func (s *Server) handleThread(c *fiber.Ctx) error {
 		return fail(fiber.StatusNotFound, "No such thread.")
 	}
 	resolve := s.resolver(b.Name, t.ID)
+	if WantsJSON(c) {
+		return c.JSON(fiber.Map{
+			"board":  jsonBoard(b),
+			"thread": s.jsonThread(t, posts, resolve, mod),
+		})
+	}
 	data := s.base(c)
 	data["Title"] = subjectOr(posts[0], fmt.Sprintf("Thread No.%d", t.ID))
 	data["Board"] = b
@@ -321,6 +365,11 @@ func (s *Server) handlePost(c *fiber.Ctx) error {
 		}
 		keep = true
 		s.Log.Info("new thread", "board", b.Name, "id", id, "ip", ip)
+		if WantsJSON(c) {
+			return c.Status(fiber.StatusCreated).JSON(fiber.Map{
+				"id": id, "thread": id, "board": b.Name, "url": threadHref(b.Name, id),
+			})
+		}
 		return c.Redirect(threadHref(b.Name, id), fiber.StatusSeeOther)
 	}
 
@@ -331,6 +380,12 @@ func (s *Server) handlePost(c *fiber.Ctx) error {
 	}
 	keep = true
 	s.Log.Info("new reply", "board", b.Name, "thread", thread.ID, "id", id, "ip", ip)
+	if WantsJSON(c) {
+		return c.Status(fiber.StatusCreated).JSON(fiber.Map{
+			"id": id, "thread": thread.ID, "board": b.Name,
+			"url": fmt.Sprintf("%s#p%d", threadHref(b.Name, thread.ID), id),
+		})
+	}
 	return c.Redirect(fmt.Sprintf("%s#p%d", threadHref(b.Name, thread.ID), id), fiber.StatusSeeOther)
 }
 
