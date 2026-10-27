@@ -69,8 +69,9 @@ prints a hash for pasting into the config.
 - Filter script: invoked with the temp file path as the only argument.
   Exit 0 accepts. Anything else rejects, with stdout used as the reason.
   Configurable timeout.
-- Served at `/uploads/<uuid>` with the original filename in
-  `Content-Disposition`.
+- Served at `/uploads/<uuid>/<original filename>`. The filename in the URL
+  must match the one stored with the post or the request 404s; the same
+  name is sent in `Content-Disposition`.
 - Thumbnails are deferred.
 
 ## Admin

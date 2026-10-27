@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"mime"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -145,7 +146,9 @@ func subjectOr(p *store.Post, alt string) string {
 	return alt
 }
 
-// handleUpload serves a stored file under its original name.
+// handleUpload serves a stored file. The URL is /uploads/<uuid>/<name> and
+// <name> must equal the filename stored with the post; anything else 404s,
+// so a link cannot relabel someone else's file.
 func (s *Server) handleUpload(c *fiber.Ctx) error {
 	id := c.Params("uuid")
 	if len(id) != 36 {
@@ -153,6 +156,11 @@ func (s *Server) handleUpload(c *fiber.Ctx) error {
 	}
 	u, err := s.Store.GetUpload(id)
 	if err != nil {
+		return fail(fiber.StatusNotFound, "Not found.")
+	}
+	// Fiber hands the segment over still percent-encoded.
+	name, err := url.PathUnescape(c.Params("name"))
+	if err != nil || name != u.Name {
 		return fail(fiber.StatusNotFound, "Not found.")
 	}
 	// Hidden posts keep their files but stop serving them to the public.

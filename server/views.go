@@ -3,6 +3,7 @@ package server
 import (
 	"fmt"
 	"html/template"
+	"net/url"
 	"strings"
 	"time"
 
@@ -64,6 +65,15 @@ func threadHref(board string, thread uint64) string {
 	return fmt.Sprintf("/%s/thread/%d", board, thread)
 }
 
+// UploadHref builds the canonical URL for an upload. The filename is part
+// of the URL and the handler refuses any other name for the same UUID.
+func UploadHref(u *store.Upload) string {
+	if u == nil {
+		return ""
+	}
+	return "/uploads/" + u.UUID + "/" + url.PathEscape(u.Name)
+}
+
 // resolver builds a >>123 link resolver scoped to a board. Links into the
 // current thread are anchors; others go to the owning thread.
 func (s *Server) resolver(board string, current uint64) ui.LinkResolver {
@@ -120,7 +130,7 @@ func (s *Server) postView(p *store.Post, t *store.Thread, resolve ui.LinkResolve
 	}
 	if p.Upload != nil {
 		v.Upload = &UploadView{
-			Href:    "/uploads/" + p.Upload.UUID,
+			Href:    UploadHref(p.Upload),
 			Name:    p.Upload.Name,
 			MIME:    p.Upload.MIME,
 			Size:    p.Upload.Size,

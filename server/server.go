@@ -63,7 +63,7 @@ func (s *Server) NewApp(engine *html.Engine, static fiber.Handler, adminApp *fib
 		app.Mount(s.AdminBase, adminApp)
 	}
 	app.Get("/", s.handleIndex)
-	app.Get("/uploads/:uuid", s.handleUpload)
+	app.Get("/uploads/:uuid/:name", s.handleUpload)
 	app.Get("/:board/", s.handleBoard)
 	app.Get("/:board/thread/:id", s.handleThread)
 	app.Post("/:board/post", s.handlePost)
