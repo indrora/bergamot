@@ -118,6 +118,8 @@ func getJSON(txn *badger.Txn, key []byte, v any) error {
 	return item.Value(func(b []byte) error { return json.Unmarshal(b, v) })
 }
 
+func unmarshal(b []byte, v any) error { return json.Unmarshal(b, v) }
+
 func setJSON(txn *badger.Txn, key []byte, v any) error {
 	b, err := json.Marshal(v)
 	if err != nil {
@@ -483,17 +485,27 @@ func (s *Store) GetBan(ip string) (*Ban, error) {
 	return b, nil
 }
 
-// PutBan writes a ban.
+// PutBan writes a ban. IP may be a single address or a CIDR range; it is
+// normalised before storage.
 func (s *Store) PutBan(b *Ban) error {
-	if b == nil || b.IP == "" {
-		return errors.New("ban needs an ip")
+	if b == nil {
+		return errors.New("nil ban")
 	}
+	target, err := NormalizeBanTarget(b.IP)
+	if err != nil {
+		return err
+	}
+	b.IP = target
 	return s.db.Update(func(txn *badger.Txn) error { return setJSON(txn, keyBan(b.IP), b) })
 }
 
-// DeleteBan lifts a ban.
+// DeleteBan lifts a ban on an IP or range.
 func (s *Store) DeleteBan(ip string) error {
-	return s.db.Update(func(txn *badger.Txn) error { return txn.Delete(keyBan(ip)) })
+	target, err := NormalizeBanTarget(ip)
+	if err != nil {
+		return err
+	}
+	return s.db.Update(func(txn *badger.Txn) error { return txn.Delete(keyBan(target)) })
 }
 
 // ListBans returns all bans, expired ones included.
