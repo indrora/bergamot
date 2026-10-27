@@ -1,14 +1,14 @@
 <div id="header">
 <h1>/{{.Board.Name}}/ - {{.Board.Title}}</h1>
-<p class="nav">[<a href="/{{.Board.Name}}/">Return</a>] [<a href="#bottom">Bottom</a>]</p>
+<p class="nav">[<a href="/{{.Board.Name}}/">Return</a>] [<a href="#bottom">Bottom</a>]{{if not .Thread.Locked}} [<a href="#postform">Reply</a>]{{end}}</p>
 </div>
 <div id="content">
-{{if .Thread.Locked}}<p class="notice">This thread is locked. You may not reply.</p>{{else}}{{template "partials/postform" .}}{{end}}
-<hr>
 <div class="thread" id="t{{.OP.ID}}">
 {{template "partials/post" .OP}}
 {{range .Replies}}{{template "partials/post" .}}{{end}}
 </div>
+<hr>
+{{if .Thread.Locked}}<p class="notice">This thread is locked. You may not reply.</p>{{else}}{{template "partials/postform" .}}{{end}}
 <hr>
 <p class="nav" id="bottom">[<a href="/{{.Board.Name}}/">Return</a>] [<a href="#top">Top</a>]</p>
 </div>
