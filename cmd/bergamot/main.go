@@ -160,6 +160,7 @@ func run(dir, logFile, logLevel, tmplDir, staticDir, bind, adminBind string) int
 	log := zl.Sugar()
 
 	cfgPath := filepath.Join(dir, "config.yaml")
+	log.Infow("loading config", "path", cfgPath)
 	cfg, err := config.Open(cfgPath)
 	if err != nil {
 		log.Errorw("config", "err", err)
