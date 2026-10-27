@@ -21,4 +21,4 @@
 {{range .Pages}}{{if .Current}}<b>[{{.Number}}]</b>{{else}}[<a href="{{.Href}}">{{.Number}}</a>]{{end}} {{end}}
 </div>
 </div>
-<script type="text/javascript" src="/static/board.js"></script>
+<script type="text/javascript" src="/static/board.js?v={{.StaticVer}}"></script>

@@ -26,6 +26,10 @@ import (
 // SessionCookie is the anonymous visitor session cookie.
 const SessionCookie = "bergamot_sid"
 
+// StaticVersion is appended to static URLs so browsers refetch assets
+// after a restart instead of serving a stale cached copy.
+var StaticVersion = strconv.FormatInt(time.Now().Unix(), 36)
+
 // Server holds everything the handlers need.
 type Server struct {
 	Cfg     *config.Manager
@@ -213,6 +217,7 @@ func (s *Server) base(c *fiber.Ctx) fiber.Map {
 		"SiteName":  cfg.SiteName,
 		"Boards":    cfg.Boards,
 		"AdminBase": s.AdminBase,
+		"StaticVer": StaticVersion,
 		"Mod":       "",
 		"Title":     "",
 		"BodyClass": "",

@@ -55,18 +55,22 @@ ul.boards li { margin: 4px 0; }
 #postform input[type=text], #postform textarea { border: 1px solid #a89880; }
 #postform textarea { width: 28em; }
 #postform .hint { font-size: 8pt; color: #7a6a5a; }
+#postform .row.note { margin-left: 6.6em; }
 
 .thread { margin-bottom: 8px; }
 .post { margin: 4px 0; }
+/* display: table shrinks the box to its content while still stacking
+   replies one per line. */
 .post.reply {
 	background: #ead9c4;
 	border: 1px solid #c9b79c;
-	display: inline-block;
+	display: table;
 	max-width: 95%;
-	margin-left: 1.5em;
+	margin: 4px 0 4px 1.5em;
 	padding: 2px 8px 4px 4px;
-	vertical-align: top;
 }
+.post.reply .thumb { margin-bottom: 2px; }
+.post.reply .body { overflow: hidden; }
 .post.hidden { background: #d9c4c4; border: 1px dashed #a05050; }
 .post .postinfo { margin-bottom: 2px; }
 .post .subject { color: #8a3b0c; font-weight: bold; }

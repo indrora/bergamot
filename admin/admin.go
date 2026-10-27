@@ -74,6 +74,7 @@ func (a *Admin) base(c *fiber.Ctx) fiber.Map {
 		"SiteName":  cfg.SiteName,
 		"Boards":    cfg.Boards,
 		"AdminBase": a.Base,
+		"StaticVer": server.StaticVersion,
 		"Mod":       "",
 		"Title":     "Admin",
 		"BodyClass": "admin",
