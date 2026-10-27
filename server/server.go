@@ -1,0 +1,224 @@
+// Package server serves the public board pages.
+package server
+
+import (
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"log/slog"
+	"net"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v2/middleware/filesystem"
+	"github.com/gofiber/fiber/v2/middleware/recover"
+	"github.com/gofiber/template/html/v2"
+
+	"github.com/indrora/bergamot/auth"
+	"github.com/indrora/bergamot/config"
+	"github.com/indrora/bergamot/store"
+	"github.com/indrora/bergamot/upload"
+)
+
+// SessionCookie is the anonymous visitor session cookie.
+const SessionCookie = "bergamot_sid"
+
+// Server holds everything the handlers need.
+type Server struct {
+	Cfg     *config.Manager
+	Store   *store.Store
+	Uploads *upload.Pipeline
+	Log     *slog.Logger
+	// AdminBase is the URL prefix of the admin UI on this listener, or
+	// empty when it is served elsewhere.
+	AdminBase string
+}
+
+// NewApp builds the public Fiber application. If adminApp is non-nil it is
+// mounted at AdminBase before the board routes, which is required: the
+// board routes are wildcards and would otherwise capture /admin/.
+func (s *Server) NewApp(engine *html.Engine, static fiber.Handler, adminApp *fiber.App) *fiber.App {
+	app := fiber.New(fiber.Config{
+		Views:                 engine,
+		ViewsLayout:           "layouts/main",
+		BodyLimit:             int(s.Cfg.Get().Uploads.MaxSize) + 1<<20,
+		DisableStartupMessage: true,
+		ErrorHandler:          s.errorHandler,
+		ReadTimeout:           60 * time.Second,
+		WriteTimeout:          60 * time.Second,
+		ServerHeader:          "bergamot",
+	})
+	app.Use(recover.New())
+	app.Use(s.sessionMiddleware)
+
+	app.Use("/static", static)
+	if adminApp != nil && s.AdminBase != "" {
+		app.Mount(s.AdminBase, adminApp)
+	}
+	app.Get("/", s.handleIndex)
+	app.Get("/uploads/:uuid", s.handleUpload)
+	app.Get("/:board/", s.handleBoard)
+	app.Get("/:board/thread/:id", s.handleThread)
+	app.Post("/:board/post", s.handlePost)
+	app.Get("/:board/:page", s.handleBoard)
+	return app
+}
+
+// NewStatic builds the static file handler.
+func NewStatic(dir string) (fiber.Handler, error) {
+	fsys, err := staticFS(dir)
+	if err != nil {
+		return nil, err
+	}
+	return filesystem.New(filesystem.Config{
+		Root:   fsys,
+		Browse: false,
+		MaxAge: 3600,
+	}), nil
+}
+
+// --- request helpers -------------------------------------------------------
+
+// sessionMiddleware ensures every visitor has a session cookie.
+func (s *Server) sessionMiddleware(c *fiber.Ctx) error {
+	sid := c.Cookies(SessionCookie)
+	if !validSession(sid) {
+		sid = newSessionID()
+		c.Cookie(&fiber.Cookie{
+			Name:     SessionCookie,
+			Value:    sid,
+			Path:     "/",
+			HTTPOnly: true,
+			SameSite: "Lax",
+			Expires:  time.Now().Add(365 * 24 * time.Hour),
+		})
+	}
+	c.Locals("sid", sid)
+	return c.Next()
+}
+
+func newSessionID() string {
+	var b [16]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		// Fall back to a time-based id rather than failing the request.
+		return strconv.FormatInt(time.Now().UnixNano(), 36)
+	}
+	return hex.EncodeToString(b[:])
+}
+
+func validSession(s string) bool {
+	if len(s) != 32 {
+		return false
+	}
+	_, err := hex.DecodeString(s)
+	return err == nil
+}
+
+// SessionID returns the visitor session id for the request.
+func SessionID(c *fiber.Ctx) string {
+	if v, ok := c.Locals("sid").(string); ok {
+		return v
+	}
+	return ""
+}
+
+// ClientIP returns the poster's IP, honouring X-Forwarded-For only when
+// the config says the proxy is trusted. Checked per request so a config
+// reload takes effect immediately.
+func ClientIP(c *fiber.Ctx, cfg *config.Config) string {
+	if cfg != nil && cfg.TrustProxy {
+		if xff := c.Get("X-Forwarded-For"); xff != "" {
+			first := strings.TrimSpace(strings.Split(xff, ",")[0])
+			if ip := net.ParseIP(first); ip != nil {
+				return ip.String()
+			}
+		}
+	}
+	return c.IP()
+}
+
+// HashIP produces the stored IP hash.
+func HashIP(secret, ip string) string {
+	sum := sha256.Sum256([]byte("ip:" + secret + ":" + ip))
+	return hex.EncodeToString(sum[:8])
+}
+
+// Mod returns the logged-in moderator for this request, if any.
+func (s *Server) Mod(c *fiber.Ctx) (*config.Moderator, bool) {
+	cfg := s.Cfg.Get()
+	name, ok := auth.Verify(cfg.Secret, c.Cookies(auth.CookieName), time.Now())
+	if !ok {
+		return nil, false
+	}
+	return cfg.Moderator(name)
+}
+
+// --- errors ----------------------------------------------------------------
+
+// httpError carries a status and a poster-facing message.
+type httpError struct {
+	Status  int
+	Message string
+	Back    string
+}
+
+func (e *httpError) Error() string { return e.Message }
+
+func fail(status int, msg string) error { return &httpError{Status: status, Message: msg} }
+
+func failBack(status int, msg, back string) error {
+	return &httpError{Status: status, Message: msg, Back: back}
+}
+
+func (s *Server) errorHandler(c *fiber.Ctx, err error) error {
+	status := fiber.StatusInternalServerError
+	msg := "Something went wrong."
+	back := ""
+	var he *httpError
+	var fe *fiber.Error
+	switch {
+	case errors.As(err, &he):
+		status, msg, back = he.Status, he.Message, he.Back
+	case errors.As(err, &fe):
+		status = fe.Code
+		if status == fiber.StatusNotFound {
+			msg = "Not found."
+		} else if status < 500 {
+			msg = fe.Message
+		}
+	case errors.Is(err, store.ErrNotFound):
+		status, msg = fiber.StatusNotFound, "Not found."
+	}
+	if status >= 500 && s.Log != nil {
+		s.Log.Error("request failed", "path", c.Path(), "err", err)
+	}
+	c.Status(status)
+	data := s.base(c)
+	data["Title"] = strconv.Itoa(status)
+	data["Message"] = msg
+	data["Back"] = back
+	if rerr := c.Render("error", data); rerr != nil {
+		return c.SendString(msg)
+	}
+	return nil
+}
+
+// base returns the template data every page needs.
+func (s *Server) base(c *fiber.Ctx) fiber.Map {
+	cfg := s.Cfg.Get()
+	m := fiber.Map{
+		"SiteName":  cfg.SiteName,
+		"Boards":    cfg.Boards,
+		"AdminBase": s.AdminBase,
+		"Mod":       "",
+		"Title":     "",
+		"BodyClass": "",
+	}
+	if mod, ok := s.Mod(c); ok && s.AdminBase != "" {
+		m["Mod"] = mod.Name
+	}
+	return m
+}
