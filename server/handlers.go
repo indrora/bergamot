@@ -53,6 +53,7 @@ func (s *Server) handleBoard(c fiber.Ctx) error {
 			return fail(fiber.StatusNotFound, "No such page.")
 		}
 	}
+	s.Count(b.Name, MetricViews)
 	mc := s.modContext(c)
 	mod := mc.Mod
 	threads, err := s.Store.ListThreads(b.Name, false)
@@ -158,6 +159,7 @@ func (s *Server) handleThread(c fiber.Ctx) error {
 	if t.Hidden && !mod {
 		return fail(fiber.StatusNotFound, "No such thread.")
 	}
+	s.Count(b.Name, MetricViews)
 	posts, err := s.Store.ListPosts(b.Name, t.ID, mod)
 	if err != nil {
 		return err
@@ -368,6 +370,7 @@ func (s *Server) handlePost(c fiber.Ctx) error {
 			return err
 		}
 		keep = true
+		s.Count(b.Name, MetricThreads)
 		s.Log.Infow("new thread", "board", b.Name, "id", id, "ip", ip)
 		if WantsJSON(c) {
 			return c.Status(fiber.StatusCreated).JSON(fiber.Map{
@@ -383,6 +386,7 @@ func (s *Server) handlePost(c fiber.Ctx) error {
 		return err
 	}
 	keep = true
+	s.Count(b.Name, MetricReplies)
 	s.Log.Infow("new reply", "board", b.Name, "thread", thread.ID, "id", id, "ip", ip)
 	if WantsJSON(c) {
 		return c.Status(fiber.StatusCreated).JSON(fiber.Map{

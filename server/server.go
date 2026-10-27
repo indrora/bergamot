@@ -40,6 +40,10 @@ type Server struct {
 	// AdminBase is the URL prefix of the admin UI on this listener, or
 	// empty when it is served elsewhere.
 	AdminBase string
+
+	// stats holds activity counters not yet written to the store; see
+	// stats.go.
+	stats statsCollector
 }
 
 // NewApp builds the public Fiber application. If adminApp is non-nil it is

@@ -212,6 +212,7 @@ func run(dir, logFile, logLevel, tmplDir, staticDir, bind, adminBind string) int
 	done := make(chan struct{})
 	go cfg.Watch(5*time.Second, done)
 	go srv.RunPruner(time.Minute, done)
+	go srv.RunStatsFlusher(10*time.Second, done)
 
 	errc := make(chan error, 2)
 	go func() {
@@ -241,6 +242,10 @@ func run(dir, logFile, logLevel, tmplDir, staticDir, bind, adminBind string) int
 	_ = app.ShutdownWithTimeout(5 * time.Second)
 	if adminBind != "" {
 		_ = adminApp.ShutdownWithTimeout(5 * time.Second)
+	}
+	// Last flush of the activity counters, before the deferred store close.
+	if err := srv.FlushStats(); err != nil {
+		log.Errorw("stats flush", "err", err)
 	}
 	return code
 }
