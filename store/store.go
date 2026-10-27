@@ -10,6 +10,7 @@
 //	hashblock:<sha256hex>       HashBlock
 //	ban:<ip>                    Ban
 //	session:<id>                first-seen timestamp
+//	stat:<board>:<metric>:<hr>  activity counter per UTC hour (stats.go)
 //
 // Numeric IDs are zero-padded to 20 digits so prefix scans are ordered.
 package store
