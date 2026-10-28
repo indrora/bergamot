@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/gofiber/fiber/v3"
@@ -76,7 +77,10 @@ func (a *Admin) handleBoardEdit(c fiber.Ctx) error {
 		return fiber.ErrNotFound
 	}
 	ov, _ := a.Cfg.BoardOverrides(name)
-	return c.Render("admin/board_edit", a.boardFormData(c, a.newBoardForm(b.Name, b.Title, b.Description, ov, false), ""))
+	data := a.boardFormData(c, a.newBoardForm(b.Name, b.Title, b.Description, ov, false), "")
+	// Logins that would go with the board, so the remove form can say so.
+	data["OnlyMods"] = a.Cfg.Get().ModsOnlyOn(name)
+	return c.Render("admin/board_edit", data)
 }
 
 // handleBoardSave handles both the add form (no :board) and the edit form.
@@ -134,18 +138,36 @@ func (a *Admin) handleBoardSave(c fiber.Ctx) error {
 	return a.redirectMsg(c, "/boards", "Board /"+name+"/ "+what+".")
 }
 
-// handleBoardRemove drops the board from the config. Its posts and files
-// stay in the store; the reaper does not touch boards it cannot see, and
-// they come back if the board is re-added under the same name.
+// handleBoardRemove drops the board from the config, which also takes it
+// out of every mod's board list (mods who only had this board lose their
+// login). With "purge" ticked the board's threads, posts, stats and files
+// are deleted too; otherwise they stay in the store and come back if a
+// board of the same name is added again.
 func (a *Admin) handleBoardRemove(c fiber.Ctx) error {
 	me := a.modName(c)
 	name := c.Params("board")
 	if c.FormValue("confirm") != name {
 		return fiber.NewError(fiber.StatusBadRequest, "Type the board's name to confirm removal.")
 	}
-	if err := a.Cfg.DeleteBoard(name, nil); err != nil {
+	purge := c.FormValue("purge") != ""
+	removedMods, err := a.Cfg.DeleteBoard(name, nil)
+	if err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
-	a.Log.Infow("board removed", "mod", me, "board", name)
-	return a.redirectMsg(c, "/boards", "Board /"+name+"/ removed. Its posts remain in the database.")
+	a.Log.Infow("board removed", "mod", me, "board", name, "purge", purge, "mods_removed", removedMods)
+	msg := "Board /" + name + "/ removed."
+	if len(removedMods) > 0 {
+		msg += " Logins removed with it: " + strings.Join(removedMods, ", ") + "."
+	}
+	if !purge {
+		return a.redirectMsg(c, "/boards", msg+" Its posts remain in the database.")
+	}
+	// The board is out of the config now, so nothing can post to it while
+	// the purge runs. A failure here leaves a partly emptied board that a
+	// re-add plus another remove-with-purge would finish.
+	r, files, err := a.PurgeBoard(name)
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError, "board removed, but purging its content failed: "+err.Error())
+	}
+	return a.redirectMsg(c, "/boards", fmt.Sprintf("%s Deleted %d threads, %d posts and %d files.", msg, r.Threads, r.Posts, files))
 }

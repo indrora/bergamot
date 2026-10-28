@@ -1,7 +1,7 @@
 <div id="header"><h1>Admin: boards</h1><p class="nav">[<a href="{{.Base}}/">Admin home</a>] [<a href="{{.Base}}/boards/new">Add board</a>]</p></div>
 <div id="content" class="adminpage">
 {{if .Flash}}<p class="flash">{{.Flash}}</p>{{end}}
-<p class="hint">Boards inherit <code>board_defaults</code> from the config; edit a board to override individual settings. Removing a board hides it but keeps its posts in the database.</p>
+<p class="hint">Boards inherit <code>board_defaults</code> from the config; edit a board to override individual settings. Removing a board unassigns its mods and, optionally, deletes its content.</p>
 <table class="data">
 <tr><th>Board</th><th>Title</th><th>Description</th><th>Overrides</th><th></th></tr>
 {{range .Rows}}

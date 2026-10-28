@@ -71,8 +71,11 @@ Both write the config file in place (comments and key order survive,
 blank lines between sections do not) and reload it. The raw YAML editor
 under **Config** remains for everything else. An admin cannot remove or
 demote their own login, and the last admin cannot be removed. Removing a
-board leaves its posts in the database; they reappear if a board of the
-same name is added again.
+board drops it from every mod's board list (mods who had only that board
+lose their login, and the form says who) and, if you tick the option,
+deletes its threads, posts, files and stats for good. Left unticked, the
+posts stay in the database and reappear if a board of the same name is
+added again.
 
 ```yaml
 moderators:

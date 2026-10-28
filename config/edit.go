@@ -397,18 +397,84 @@ func (m *Manager) PutBoard(e BoardEdit, verify func(*Config) error) error {
 	}, verify)
 }
 
-// DeleteBoard removes the board named name from the config. Its posts stay
-// in the database and reappear if a board of the same name is added again.
-func (m *Manager) DeleteBoard(name string, verify func(*Config) error) error {
-	return m.Update(func(doc *yaml.Node) error {
-		seq := mapGet(doc.Content[0], "boards")
+// DeleteBoard removes the board named name from the config and takes it
+// out of every mod's board list. A mod whose list held only this board
+// is removed as well, since a mod with no boards is not a valid entry;
+// their names are returned so the caller can say so. Admins and "*" mods
+// are untouched. The board's posts stay in the store unless the caller
+// purges them.
+func (m *Manager) DeleteBoard(name string, verify func(*Config) error) (removedMods []string, err error) {
+	err = m.Update(func(doc *yaml.Node) error {
+		removedMods = nil // Update may not retry, but keep this idempotent
+		top := doc.Content[0]
+		seq := mapGet(top, "boards")
 		i := findNamed(seq, name)
 		if i < 0 {
 			return fmt.Errorf("board %q: not found", name)
 		}
 		seq.Content = append(seq.Content[:i], seq.Content[i+1:]...)
+
+		mods := mapGet(top, "moderators")
+		if mods == nil || mods.Kind != yaml.SequenceNode {
+			return nil
+		}
+		kept := mods.Content[:0]
+		for _, entry := range mods.Content {
+			boards := mapGet(entry, "boards")
+			if entry.Kind != yaml.MappingNode || boards == nil || boards.Kind != yaml.SequenceNode {
+				kept = append(kept, entry)
+				continue
+			}
+			had := len(boards.Content)
+			left := boards.Content[:0]
+			for _, b := range boards.Content {
+				if b.Value != name {
+					left = append(left, b)
+				}
+			}
+			boards.Content = left
+			if had > 0 && len(left) == 0 {
+				// Only moderated this board: the entry cannot stay valid.
+				if nm := mapGet(entry, "name"); nm != nil {
+					removedMods = append(removedMods, nm.Value)
+				}
+				continue
+			}
+			kept = append(kept, entry)
+		}
+		mods.Content = kept
 		return nil
 	}, verify)
+	if err != nil {
+		return nil, err
+	}
+	return removedMods, nil
+}
+
+// ModsOnlyOn lists the mods whose board list is exactly the named board,
+// i.e. the logins DeleteBoard would remove along with it.
+func (c *Config) ModsOnlyOn(board string) []string {
+	if c == nil {
+		return nil
+	}
+	var out []string
+	for i := range c.Moderators {
+		m := &c.Moderators[i]
+		if m.IsAdmin() {
+			continue
+		}
+		only := len(m.Boards) > 0
+		for _, b := range m.Boards {
+			if b != board {
+				only = false
+				break
+			}
+		}
+		if only {
+			out = append(out, m.Name)
+		}
+	}
+	return out
 }
 
 // BoardOverrides returns the settings the named board sets explicitly in

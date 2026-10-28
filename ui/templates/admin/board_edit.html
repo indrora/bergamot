@@ -20,9 +20,11 @@
 </form>
 {{if not .Form.IsNew}}
 <h3>Remove</h3>
-<p class="hint">The board disappears from the site and the admin. Its threads and files stay in the database and return if a board named <code>{{.Form.Name}}</code> is added again. Mods assigned only to this board must be reassigned first.</p>
+<p class="hint">The board disappears from the site and the admin, and is taken off every mod's board list.{{if .OnlyMods}} <strong>These logins moderate only this board and will be removed with it: {{range $i, $m := .OnlyMods}}{{if $i}}, {{end}}{{$m}}{{end}}.</strong>{{end}}</p>
 <form method="post" action="{{.Base}}/boards/{{.Form.Name}}/remove" class="adminform wide">
 <input type="hidden" name="csrf" value="{{.CSRF}}">
+<div class="row"><label></label><input type="checkbox" id="b-purge" name="purge" value="1"> <label for="b-purge" class="inline">also delete its threads, posts, files and stats for good</label></div>
+<div class="row"><label></label><span class="hint">Unticked, the content stays in the database and returns if a board named <code>{{.Form.Name}}</code> is added again. Ticked, it is gone; there is no undo.</span></div>
 <div class="row"><label for="b-confirm">Type <code>{{.Form.Name}}</code></label><input id="b-confirm" type="text" name="confirm" size="12"> <input type="submit" value="Remove board"></div>
 </form>
 {{end}}

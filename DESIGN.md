@@ -161,8 +161,15 @@ when the request carries a valid mod cookie, same as the HTML.
 - Staff and board management pages (`/staff`, `/boards`, admin-only) are
   forms over the structured config edits above. Removals require typing
   the entry's name; there is no JavaScript confirm. An admin cannot remove
-  or demote themself. Removing a board does not touch the store: its keys
-  stay under the old name and the reaper ignores boards not in the config.
+  or demote themself. Removing a board takes it off every mod's board
+  list, and removes the logins of mods who had only that board (the form
+  names them first). By default the store is untouched: the board's keys
+  stay under the old name, the reaper ignores boards not in the config,
+  and a re-added board picks them up. With "purge" ticked the server
+  runs `store.PurgeBoard` after the config write: every thread is
+  deleted in its own transaction, then the id, stat and sequence keys are
+  swept by prefix, then the upload files are removed. A crash midway
+  leaves a partly emptied board that a second purge finishes.
 - Planned: passkey (WebAuthn) login for admins, as the only factor. The
   natural shape is a `passkeys:` list on each moderator entry registered
   from the Staff edit page, with `password_hash` becoming optional once a

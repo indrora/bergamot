@@ -140,18 +140,53 @@ func TestPutBoard(t *testing.T) {
 	if len(m.Get().Boards) != 3 {
 		t.Errorf("boards = %+v", m.Get().Boards)
 	}
-	// Deleting a board a mod depends on fails validation.
-	if err := m.PutModerator(ModeratorEdit{Name: "bob", PasswordHash: "h", Role: RoleMod, Boards: []string{"k"}}, nil); err != nil {
-		t.Fatal(err)
-	}
-	if err := m.DeleteBoard("k", nil); err == nil {
-		t.Error("deleted a board still moderated by bob")
-	}
-	if err := m.DeleteBoard("new", nil); err != nil {
+	if _, err := m.DeleteBoard("new", nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := m.Get().Board("new"); ok {
 		t.Error("new still present")
+	}
+	if _, err := m.DeleteBoard("new", nil); err == nil {
+		t.Error("double delete accepted")
+	}
+}
+
+func TestDeleteBoardUnassignsMods(t *testing.T) {
+	m := openFixture(t)
+	for _, e := range []ModeratorEdit{
+		{Name: "admin", PasswordHash: "h", Role: RoleAdmin},
+		{Name: "only-k", PasswordHash: "h", Role: RoleMod, Boards: []string{"k"}},
+		{Name: "both", PasswordHash: "h", Role: RoleMod, Boards: []string{"b", "k"}},
+		{Name: "star", PasswordHash: "h", Role: RoleMod, Boards: []string{"*"}},
+	} {
+		if err := m.PutModerator(e, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := m.Get().ModsOnlyOn("k"); len(got) != 1 || got[0] != "only-k" {
+		t.Errorf("ModsOnlyOn = %v", got)
+	}
+	removed, err := m.DeleteBoard("k", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(removed) != 1 || removed[0] != "only-k" {
+		t.Errorf("removed = %v", removed)
+	}
+	cfg := m.Get()
+	if _, ok := cfg.Moderator("only-k"); ok {
+		t.Error("only-k still present")
+	}
+	both, _ := cfg.Moderator("both")
+	if len(both.Boards) != 1 || both.Boards[0] != "b" {
+		t.Errorf("both.Boards = %v", both.Boards)
+	}
+	star, _ := cfg.Moderator("star")
+	if len(star.Boards) != 1 || star.Boards[0] != "*" {
+		t.Errorf("star.Boards = %v", star.Boards)
+	}
+	if a, _ := cfg.Moderator("admin"); !a.IsAdmin() {
+		t.Error("admin changed")
 	}
 }
 
