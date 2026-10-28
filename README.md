@@ -18,9 +18,19 @@ Boards are at `/<name>/`, the moderator UI at `/admin/` (or on its own
 address with `--admin-bind`). The config file is reloaded live when it
 changes, whether from the admin UI or a text editor.
 
-For development, `.claude/launch.json` runs the server with `go run` on
-port 8080 against a local `instance/` directory (ignored by git). Create
-it first with `--init`.
+## development
+
+[air](https://github.com/air-verse/air) is declared as a module tool, so
+no separate install is needed:
+
+```
+go tool air
+```
+
+It builds the binary into `tmp/`, runs it on port 8080 against a local
+`instance/` directory (create it first with `--init`; both are ignored by
+git), and rebuilds and restarts whenever Go sources, templates or static
+files change. `.claude/launch.json` runs the same command.
 
 ## configuration
 

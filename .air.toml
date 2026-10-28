@@ -1,0 +1,28 @@
+# Live reload for development: `go tool air` rebuilds the binary and
+# restarts the server whenever Go sources, templates or static files
+# change. See README "development".
+root = "."
+tmp_dir = "tmp"
+
+[build]
+  cmd = "go build -o ./tmp/bergamot.exe ./cmd/bergamot"
+  bin = "./tmp/bergamot.exe"
+  args_bin = ["--bind", "127.0.0.1:8080", "--loglevel", "debug", "instance"]
+  include_ext = ["go", "html", "css", "js"]
+  # instance/ is runtime data (config reloads itself); tmp/ is our output.
+  exclude_dir = ["instance", "tmp", ".claude", ".git"]
+  exclude_regex = ["_test\\.go$"]
+  delay = 500
+  # Give the server its 5s graceful shutdown so Badger closes cleanly and
+  # the stats counters flush. Windows has no interrupt; air uses taskkill
+  # there, so a restart can lose up to 10s of stats counts.
+  kill_delay = "6s"
+  send_interrupt = true
+  stop_on_error = false
+
+[log]
+  main_only = false
+  time = true
+
+[misc]
+  clean_on_exit = true

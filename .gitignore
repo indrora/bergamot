@@ -2,3 +2,4 @@ bergamot.exe
 bergamot.exe~
 *.tmp
 instance/
+tmp/
