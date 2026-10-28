@@ -44,6 +44,9 @@ type BoardSettings struct {
 	// Grace is how long a thread that has fallen off the last page is kept
 	// before being culled.
 	Grace time.Duration `yaml:"grace"`
+	// Retain is how long hidden (culled or moderated) content is kept
+	// before the reaper deletes it and its files for good. 0 = forever.
+	Retain time.Duration `yaml:"retain"`
 	// RepliesShown is the number of recent replies shown on the index page.
 	RepliesShown int `yaml:"replies_shown"`
 	// MaxBody is the maximum body length in runes.
@@ -109,6 +112,7 @@ func DefaultBoardSettings() BoardSettings {
 		BumpLimit:      300,
 		MaxAge:         0,
 		Grace:          24 * time.Hour,
+		Retain:         7 * 24 * time.Hour,
 		RepliesShown:   3,
 		MaxBody:        4000,
 	}
@@ -409,6 +413,7 @@ board_defaults:
   bump_limit: 300
   max_age: 0s        # thread lifetime after its last bump; 0s = forever
   grace: 24h         # how long a thread lingers after falling off the last page
+  retain: 168h       # how long hidden posts are kept before the reaper deletes them; 0s = forever
   replies_shown: 3
   max_body: 4000
   require_file_for_thread: false
