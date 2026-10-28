@@ -104,12 +104,12 @@ func (a *Admin) handleAction(c fiber.Ctx) error {
 
 	switch action {
 	case "hide":
-		p.Hidden, p.HiddenReason = true, stamp("hidden")
+		p.Hidden, p.HiddenReason, p.HiddenAt = true, stamp("hidden"), now
 		if err := a.Store.PutPost(p); err != nil {
 			return err
 		}
 	case "unhide":
-		p.Hidden, p.HiddenReason = false, ""
+		p.Hidden, p.HiddenReason, p.HiddenAt = false, "", time.Time{}
 		if err := a.Store.PutPost(p); err != nil {
 			return err
 		}
@@ -125,12 +125,12 @@ func (a *Admin) handleAction(c fiber.Ctx) error {
 		logf(action)
 		return finish(fmt.Sprintf("/post/%s/%d", b.Name, t.ID), "Post deleted.")
 	case "thread-hide":
-		t.Hidden, t.HiddenReason = true, stamp("hidden")
+		t.Hidden, t.HiddenReason, t.HiddenAt = true, stamp("hidden"), now
 		if err := a.Store.PutThread(t); err != nil {
 			return err
 		}
 	case "thread-unhide":
-		t.Hidden, t.HiddenReason = false, ""
+		t.Hidden, t.HiddenReason, t.HiddenAt = false, "", time.Time{}
 		if err := a.Store.PutThread(t); err != nil {
 			return err
 		}

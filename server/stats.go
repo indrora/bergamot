@@ -16,9 +16,11 @@ import (
 
 // Metric names as stored.
 const (
-	MetricViews   = "views"
-	MetricThreads = "threads"
-	MetricReplies = "replies"
+	MetricViews       = "views"
+	MetricThreads     = "threads"
+	MetricReplies     = "replies"
+	MetricReapedPosts = "reaped_posts" // posts deleted for good by the reaper
+	MetricReapedFiles = "reaped_files" // upload files removed by the reaper
 )
 
 type statKey struct {
@@ -38,7 +40,12 @@ func (s *Server) Count(board, metric string) {
 }
 
 func (s *Server) countAt(board, metric string, at time.Time) {
-	if board == "" || metric == "" {
+	s.countN(board, metric, 1, at)
+}
+
+// countN records n events at once (the reaper deletes in batches).
+func (s *Server) countN(board, metric string, n uint64, at time.Time) {
+	if board == "" || metric == "" || n == 0 {
 		return
 	}
 	k := statKey{board: board, metric: metric, bucket: store.BucketOf(at)}
@@ -46,7 +53,7 @@ func (s *Server) countAt(board, metric string, at time.Time) {
 	if s.stats.pending == nil {
 		s.stats.pending = map[statKey]uint64{}
 	}
-	s.stats.pending[k]++
+	s.stats.pending[k] += n
 	s.stats.mu.Unlock()
 }
 
@@ -106,10 +113,12 @@ func (s *Server) RunStatsFlusher(interval time.Duration, done <-chan struct{}) {
 
 // StatRow is one time step of the series.
 type StatRow struct {
-	Start   time.Time `json:"start"`
-	Views   uint64    `json:"views"`
-	Threads uint64    `json:"threads"`
-	Replies uint64    `json:"replies"`
+	Start       time.Time `json:"start"`
+	Views       uint64    `json:"views"`
+	Threads     uint64    `json:"threads"`
+	Replies     uint64    `json:"replies"`
+	ReapedPosts uint64    `json:"reaped_posts"`
+	ReapedFiles uint64    `json:"reaped_files"`
 }
 
 // StatSeries is a zero-filled, evenly stepped view of the counters.
@@ -163,6 +172,12 @@ func (s *Server) StatSeries(board string, now time.Time, span, step time.Duratio
 		case MetricReplies:
 			row.Replies += p.N
 			series.Total.Replies += p.N
+		case MetricReapedPosts:
+			row.ReapedPosts += p.N
+			series.Total.ReapedPosts += p.N
+		case MetricReapedFiles:
+			row.ReapedFiles += p.N
+			series.Total.ReapedFiles += p.N
 		}
 	}
 	series.Total.Start = from

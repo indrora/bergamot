@@ -34,6 +34,7 @@ func (s *Server) Prune(now time.Time) {
 				continue
 			}
 			t.Hidden = true
+			t.HiddenAt = now
 			t.HiddenReason = reason + " " + now.UTC().Format(time.RFC3339)
 			if err := s.Store.PutThread(t); err != nil {
 				s.Log.Errorw("prune: hide thread", "board", b.Name, "thread", t.ID, "err", err)

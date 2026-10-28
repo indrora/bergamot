@@ -213,6 +213,7 @@ func run(dir, logFile, logLevel, tmplDir, staticDir, bind, adminBind string) int
 	go cfg.Watch(5*time.Second, done)
 	go srv.RunPruner(time.Minute, done)
 	go srv.RunStatsFlusher(10*time.Second, done)
+	go srv.RunReaper(time.Hour, done)
 
 	errc := make(chan error, 2)
 	go func() {
