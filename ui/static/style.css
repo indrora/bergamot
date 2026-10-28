@@ -41,7 +41,9 @@ ul.boards { list-style: none; padding: 0; }
 ul.boards li { margin: 4px 0; }
 .desc { color: #7a6a5a; }
 
-#postform { margin: 0 auto; width: 36em; }
+/* clear: a tall OP thumbnail floats past its text; the form must not
+   wrap around it. */
+#postform { margin: 0 auto; width: 36em; clear: both; }
 #postform .row { margin: 2px 0; }
 #postform label {
 	display: inline-block;
@@ -123,7 +125,7 @@ pre.code {
 }
 
 .pages { font-size: 9pt; }
-.notice { color: #a00; font-weight: bold; text-align: center; }
+.notice { color: #a00; font-weight: bold; text-align: center; clear: both; }
 .error { color: #a00; text-align: center; font-weight: bold; margin: 2em; }
 .empty { text-align: center; color: #7a6a5a; }
 
