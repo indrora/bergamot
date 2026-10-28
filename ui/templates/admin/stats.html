@@ -3,8 +3,8 @@
 <div id="content" class="adminpage stats">
 <form method="get" action="{{.Base}}/stats" class="adminform">
 <div class="row"><label for="s-board">Board</label><select id="s-board" name="board">
-<option value=""{{if not .Board}} selected{{end}}>all boards</option>
-{{range .Boards}}<option value="{{.Name}}"{{if eq .Name $.Board}} selected{{end}}>/{{.Name}}/ {{.Title}}</option>{{end}}
+{{if .IsAdmin}}<option value=""{{if not .Board}} selected{{end}}>all boards</option>{{end}}
+{{range .ModBoards}}<option value="{{.Name}}"{{if eq .Name $.Board}} selected{{end}}>/{{.Name}}/ {{.Title}}</option>{{end}}
 </select>
 <label for="s-range">Range</label><select id="s-range" name="range">
 {{range .Ranges}}<option value="{{.Name}}"{{if eq .Name $.Range}} selected{{end}}>{{.Name}}</option>{{end}}

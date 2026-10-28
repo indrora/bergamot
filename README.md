@@ -54,6 +54,24 @@ boards:
     css: slow.css        # -> /static/slow.css
 ```
 
+Staff logins live under `moderators:`. Each has a `role`: an **admin** can
+do anything on any board and manages the site-wide pages (bans, blocked
+hashes, config, monitor); a **mod** can act on posts and threads only on
+the boards listed under `boards:` (`["*"]` for all of them). A login with
+no `role` is an admin, so older configs keep working.
+
+```yaml
+moderators:
+  - name: alice
+    password_hash: "$2a$10$..."   # from: bergamot --hash-password
+    role: admin
+  - name: bob
+    password_hash: "$2a$10$..."
+    role: mod
+    boards: [b]
+    capcode: Mod
+```
+
 Files in `INSTANCE_DIR/static/` are served at `/static/` ahead of the
 built-in assets, so an instance can add board stylesheets or replace
 `style.css` outright. Bans accept single IPs or CIDR ranges.

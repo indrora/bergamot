@@ -23,11 +23,14 @@ import (
 	"strconv"
 	"time"
 
+	fibercasbin "github.com/gofiber/contrib/v3/casbin/v2"
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/recover"
 	"github.com/gofiber/template/html/v3"
 
 	"github.com/indrora/bergamot/auth"
+	"github.com/indrora/bergamot/authz"
+	"github.com/indrora/bergamot/config"
 	"github.com/indrora/bergamot/server"
 	"github.com/indrora/bergamot/store"
 )
@@ -67,20 +70,58 @@ func (a *Admin) NewApp(engine *html.Engine, static []fiber.Handler) *fiber.App {
 
 	// Everything below needs a signed mod cookie; POSTs also need CSRF.
 	app.Use(a.requireMod)
+
+	// Site-wide pages are admin-only, gated by the casbin middleware with
+	// the subject's role as the casbin subject. Board-scoped pages check
+	// inside their handlers (see a.allow), since the board is a route
+	// parameter and a mod's board list lives in the config.
+	rbac := fibercasbin.New(fibercasbin.Config{
+		Enforcer: server.Enforcer(),
+		Lookup: func(c fiber.Ctx) string {
+			if mod, ok := a.Mod(c); ok {
+				return mod.Role
+			}
+			return ""
+		},
+		Unauthorized: func(c fiber.Ctx) error {
+			return c.Redirect().Status(fiber.StatusSeeOther).To(a.url("/login"))
+		},
+		Forbidden: func(c fiber.Ctx) error { return errForbidden },
+	})
+	adminOnly := func(obj, act string) fiber.Handler {
+		return rbac.RequiresPermissions([]string{obj + ":" + act})
+	}
+
 	app.Get("/", a.handleDashboard)
 	app.Get("/board/:board", a.handleBoard)
 	app.Get("/post/:board/:id", a.handlePost)
 	app.Post("/post/:board/:id", a.handleAction)
-	app.Get("/bans", a.handleBans)
-	app.Post("/bans", a.handleBanAdd)
-	app.Post("/bans/remove", a.handleBanRemove)
-	app.Get("/hashes", a.handleHashes)
-	app.Post("/hashes", a.handleHashAdd)
-	app.Post("/hashes/remove", a.handleHashRemove)
-	app.Get("/config", a.handleConfigForm)
-	app.Post("/config", a.handleConfigSave)
 	app.Get("/stats", a.handleStats)
+	app.Get("/bans", adminOnly(authz.ObjBans, authz.ActManage), a.handleBans)
+	app.Post("/bans", adminOnly(authz.ObjBans, authz.ActManage), a.handleBanAdd)
+	app.Post("/bans/remove", adminOnly(authz.ObjBans, authz.ActManage), a.handleBanRemove)
+	app.Get("/hashes", adminOnly(authz.ObjHashes, authz.ActManage), a.handleHashes)
+	app.Post("/hashes", adminOnly(authz.ObjHashes, authz.ActManage), a.handleHashAdd)
+	app.Post("/hashes/remove", adminOnly(authz.ObjHashes, authz.ActManage), a.handleHashRemove)
+	app.Get("/config", adminOnly(authz.ObjConfig, authz.ActManage), a.handleConfigForm)
+	app.Post("/config", adminOnly(authz.ObjConfig, authz.ActManage), a.handleConfigSave)
+	// The monitor middleware (server.Monitor) answers admins before the
+	// request gets here; anyone else lands on this route and gets a 403.
+	app.Get("/monitor", adminOnly(authz.ObjMonitor, authz.ActView), func(fiber.Ctx) error { return fiber.ErrNotFound })
 	return app
+}
+
+// errForbidden is what a moderator sees when the role or board scope
+// does not cover what they asked for.
+var errForbidden = fiber.NewError(fiber.StatusForbidden, "You do not have permission to do that.")
+
+// allow returns errForbidden unless the request's moderator may do act on
+// obj for board (a board name or authz.SiteWide).
+func (a *Admin) allow(c fiber.Ctx, board, obj, act string) error {
+	if !a.Can(c, board, obj, act) {
+		return errForbidden
+	}
+	return nil
 }
 
 // --- plumbing --------------------------------------------------------------
@@ -102,9 +143,13 @@ func (a *Admin) base(c fiber.Ctx) fiber.Map {
 		"Base":      a.Base,
 		"CSRF":      auth.CSRF(cfg.Secret, c.Cookies(auth.CookieName)),
 		"Flash":     c.Query("msg"),
+		"IsAdmin":   false,
+		"ModBoards": []config.Board(nil), // boards this moderator may act on
 	}
 	if mod, ok := a.Mod(c); ok {
 		m["Mod"] = mod.Name
+		m["IsAdmin"] = mod.IsAdmin()
+		m["ModBoards"] = a.ModBoards(mod)
 	}
 	return m
 }

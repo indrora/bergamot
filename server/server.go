@@ -19,6 +19,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/indrora/bergamot/auth"
+	"github.com/indrora/bergamot/authz"
 	"github.com/indrora/bergamot/config"
 	"github.com/indrora/bergamot/store"
 	"github.com/indrora/bergamot/upload"
@@ -271,13 +272,14 @@ type modCtx struct {
 	Back string
 }
 
-// modContext builds the modCtx for a request. Inline tools need the admin
-// UI on this listener, so Mod is false when AdminBase is empty.
-func (s *Server) modContext(c fiber.Ctx) modCtx {
+// modContext builds the modCtx for a request on board. Inline tools need
+// the admin UI on this listener, so Mod is false when AdminBase is empty,
+// and they only appear on boards the moderator may moderate.
+func (s *Server) modContext(c fiber.Ctx, board string) modCtx {
 	if s.AdminBase == "" {
 		return modCtx{}
 	}
-	if _, ok := s.Mod(c); !ok {
+	if !s.Can(c, board, authz.ObjBoard, authz.ActView) {
 		return modCtx{}
 	}
 	return modCtx{

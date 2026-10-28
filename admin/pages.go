@@ -6,6 +6,7 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 
+	"github.com/indrora/bergamot/authz"
 	"github.com/indrora/bergamot/config"
 	"github.com/indrora/bergamot/store"
 )
@@ -18,9 +19,10 @@ type boardStat struct {
 }
 
 func (a *Admin) handleDashboard(c fiber.Ctx) error {
-	cfg := a.Cfg.Get()
+	mod, _ := a.Mod(c)
 	var stats []boardStat
-	for _, b := range cfg.Boards {
+	// Only the boards this moderator may act on.
+	for _, b := range a.ModBoards(mod) {
 		ts, err := a.Store.ListThreads(b.Name, true)
 		if err != nil {
 			return err
@@ -58,6 +60,9 @@ func (a *Admin) handleBoard(c fiber.Ctx) error {
 	b, ok := a.Cfg.Get().Board(c.Params("board"))
 	if !ok {
 		return fiber.ErrNotFound
+	}
+	if err := a.allow(c, b.Name, authz.ObjBoard, authz.ActView); err != nil {
+		return err
 	}
 	ts, err := a.Store.ListThreads(b.Name, true)
 	if err != nil {

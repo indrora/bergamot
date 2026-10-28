@@ -128,6 +128,16 @@ when the request carries a valid mod cookie, same as the HTML.
 - Cookie session after bcrypt login.
 - Actions: hide/restore/delete post and thread, ban IP, sticky, lock, set
   thread age limit, manage upload hash blocklist, edit config with reload.
+- Roles (package `authz`, casbin RBAC): `admin` and `mod`. The policy is
+  static and built in: a mod may act on posts and threads (`post:*`), see
+  a board's admin listing and hidden content (`board:view`) and its stats;
+  an admin inherits that for every board and holds the site-wide objects
+  (`bans`, `hashes`, `config`, `monitor`, all-board `stats`). Which role a
+  login has and which boards a mod covers come from the config and are
+  read per request, so reloads apply at once. Site-wide admin routes are
+  gated by the Fiber casbin middleware with the role as subject; board
+  routes check in the handler because the board is a route parameter.
+  The admin action name doubles as the casbin action.
 - In-situ tools: when a moderator is logged in and the admin UI is mounted
   on the same listener, every post on the board and thread pages carries
   inline hide/delete/ban buttons (plus sticky/lock on the OP). They post to

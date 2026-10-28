@@ -12,6 +12,7 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 
+	"github.com/indrora/bergamot/authz"
 	"github.com/indrora/bergamot/config"
 	"github.com/indrora/bergamot/store"
 	"github.com/indrora/bergamot/ui"
@@ -54,7 +55,7 @@ func (s *Server) handleBoard(c fiber.Ctx) error {
 		}
 	}
 	s.Count(b.Name, MetricViews)
-	mc := s.modContext(c)
+	mc := s.modContext(c, b.Name)
 	mod := mc.Mod
 	threads, err := s.Store.ListThreads(b.Name, false)
 	if err != nil {
@@ -146,7 +147,7 @@ func (s *Server) handleThread(c fiber.Ctx) error {
 	if err != nil {
 		return fail(fiber.StatusNotFound, "No such thread.")
 	}
-	mc := s.modContext(c)
+	mc := s.modContext(c, b.Name)
 	mod := mc.Mod
 	t, err := s.Store.GetThread(b.Name, id)
 	if err != nil {
@@ -301,12 +302,13 @@ func (s *Server) handlePost(c fiber.Ctx) error {
 	}
 	sage, wantCap := parseOptions(c.FormValue("email"))
 	capcode := ""
-	if wantCap {
-		if mod, ok := s.Mod(c); ok {
-			capcode = mod.Capcode
-			if capcode == "" {
-				capcode = "Mod"
-			}
+	if wantCap && s.Can(c, b.Name, authz.ObjPost, "capcode") {
+		// Can already proved there is a moderator; a capcode only applies
+		// on boards they moderate.
+		mod, _ := s.Mod(c)
+		capcode = mod.Capcode
+		if capcode == "" {
+			capcode = "Mod"
 		}
 	}
 

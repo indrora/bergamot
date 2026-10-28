@@ -8,6 +8,7 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 
+	"github.com/indrora/bergamot/authz"
 	"github.com/indrora/bergamot/config"
 	"github.com/indrora/bergamot/store"
 )
@@ -36,6 +37,9 @@ func (a *Admin) loadPost(c fiber.Ctx) (*config.Board, *store.Post, *store.Thread
 func (a *Admin) handlePost(c fiber.Ctx) error {
 	b, p, t, err := a.loadPost(c)
 	if err != nil {
+		return err
+	}
+	if err := a.allow(c, b.Name, authz.ObjBoard, authz.ActView); err != nil {
 		return err
 	}
 	var ban *store.Ban
@@ -73,6 +77,13 @@ func (a *Admin) handleAction(c fiber.Ctx) error {
 	}
 	modName := a.modName(c)
 	action := c.FormValue("action")
+	if action == "" {
+		return fiber.NewError(fiber.StatusBadRequest, "no action")
+	}
+	// The action name is the casbin action, so each one is a permission.
+	if err := a.allow(c, b.Name, authz.ObjPost, action); err != nil {
+		return err
+	}
 	reason := strings.TrimSpace(c.FormValue("reason"))
 	self := fmt.Sprintf("/post/%s/%d", b.Name, p.ID)
 	boardPage := "/board/" + b.Name

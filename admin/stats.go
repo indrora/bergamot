@@ -5,6 +5,7 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 
+	"github.com/indrora/bergamot/authz"
 	"github.com/indrora/bergamot/server"
 )
 
@@ -38,10 +39,23 @@ type statRow struct {
 // Accept header it returns the raw series.
 func (a *Admin) handleStats(c fiber.Ctx) error {
 	cfg := a.Cfg.Get()
+	mod, _ := a.Mod(c)
 	board := c.Query("board")
-	if board != "" {
+	if board == "" {
+		// All boards is an admin view; a mod lands on their first board.
+		if !a.Can(c, authz.SiteWide, authz.ObjStats, authz.ActAll) {
+			mine := a.ModBoards(mod)
+			if len(mine) == 0 {
+				return errForbidden
+			}
+			board = mine[0].Name
+		}
+	} else {
 		if _, ok := cfg.Board(board); !ok {
 			return fiber.ErrNotFound
+		}
+		if err := a.allow(c, board, authz.ObjStats, authz.ActView); err != nil {
+			return err
 		}
 	}
 	rng := statRanges[0]
