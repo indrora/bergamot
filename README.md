@@ -31,6 +31,7 @@ board_defaults:          # inherited by every board
   bump_limit: 300
   max_age: 0s            # thread lifetime after last bump; 0s = forever
   grace: 24h             # how long a thread lingers past the last page
+  retain: 168h           # hidden posts are deleted for good after this; 0s = never
   css: ""                # extra stylesheet, served from INSTANCE_DIR/static/
 
 boards:
@@ -80,8 +81,13 @@ only shows at `debug`), plus `config` and `upload`.
 A logged-in moderator can open `/admin/monitor` for live runtime and HTTP
 statistics (goroutines, memory, request rates and status classes), and
 `/admin/stats` for page views, new threads and new replies over the last
-24 hours, 7 days or 30 days, per board or across all of them. Both answer
-`Accept: application/json` with the raw data.
+24 hours, 7 days or 30 days, per board or across all of them, along with
+what the reaper deleted. Both answer `Accept: application/json` with the
+raw data.
+
+Culled and moderated posts are only hidden at first. An hourly reaper
+deletes them, and their files, once they have been hidden longer than the
+board's `retain`, and removes upload files that no post refers to.
 
 See [DESIGN.md](DESIGN.md) for the decisions behind the layout.
 

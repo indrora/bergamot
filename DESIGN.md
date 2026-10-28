@@ -13,6 +13,14 @@ changes; the code should match it.
   (`http` for the per-request access log via the fiberzap middleware,
   `fiber` for Fiber's own log package, `badger`, `config`, `upload`).
   Badger's info-level chatter is demoted to debug.
+- Reaper: pruning and moderation only hide. An hourly reaper deletes
+  hidden threads and hidden replies, with their files, once they have been
+  hidden longer than the board's `retain` (default 168h; 0s keeps them
+  forever), and sweeps the uploads directory for files that no record
+  points at (skipping anything newer than 15 minutes, since a file lands
+  before its post's record). What it removes is counted into the stats as
+  `reaped_posts` and `reaped_files`; orphan files go under the pseudo-board
+  `-`, so they show up in the all-boards view only.
 - Stats: page views, new threads and new replies are counted per board
   per UTC hour. Handlers bump an in-memory map; a goroutine flushes it to
   Badger every 10s (`stat:<board>:<metric>:<hour>` keys) and once more at

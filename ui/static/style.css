@@ -161,4 +161,5 @@ dl.meta dd { margin: 0 0 2px 6.5em; }
 .stats .fill { height: 100%; background: #a0785a; }
 .stats .fill.threads { background: #6a8a5a; }
 .stats .fill.replies { background: #5a6a9a; }
+.stats .fill.reaped { background: #9a5a5a; }
 .stats tr.total td { font-weight: bold; background: #e0d3bd; }

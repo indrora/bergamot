@@ -25,10 +25,12 @@ var statRanges = []statRange{
 // statRow is a series row plus the bar widths the template draws.
 type statRow struct {
 	server.StatRow
-	Label      string
-	ViewsPct   int
-	ThreadsPct int
-	RepliesPct int
+	Label          string
+	ViewsPct       int
+	ThreadsPct     int
+	RepliesPct     int
+	ReapedPostsPct int
+	ReapedFilesPct int
 }
 
 // handleStats renders activity over time for one board or all of them.
@@ -65,9 +67,10 @@ func (a *Admin) handleStats(c fiber.Ctx) error {
 	}
 
 	// Bars are scaled to the busiest row of each metric.
-	var maxV, maxT, maxR uint64
+	var maxV, maxT, maxR, maxRP, maxRF uint64
 	for _, r := range series.Rows {
 		maxV, maxT, maxR = max(maxV, r.Views), max(maxT, r.Threads), max(maxR, r.Replies)
+		maxRP, maxRF = max(maxRP, r.ReapedPosts), max(maxRF, r.ReapedFiles)
 	}
 	pct := func(n, max uint64) int {
 		if max == 0 {
@@ -83,6 +86,9 @@ func (a *Admin) handleStats(c fiber.Ctx) error {
 			ViewsPct:   pct(r.Views, maxV),
 			ThreadsPct: pct(r.Threads, maxT),
 			RepliesPct: pct(r.Replies, maxR),
+
+			ReapedPostsPct: pct(r.ReapedPosts, maxRP),
+			ReapedFilesPct: pct(r.ReapedFiles, maxRF),
 		}
 	}
 

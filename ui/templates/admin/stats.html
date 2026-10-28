@@ -11,17 +11,19 @@
 </select>
 <input type="submit" value="Show"></div>
 </form>
-<p class="hint">{{.Series.From.Format "2006-01-02 15:04"}} to {{.Series.To.Format "2006-01-02 15:04"}} UTC, one row per {{.Stepped}}. The last row is still filling. Views count board and thread page loads, including the JSON API.</p>
+<p class="hint">{{.Series.From.Format "2006-01-02 15:04"}} to {{.Series.To.Format "2006-01-02 15:04"}} UTC, one row per {{.Stepped}}. The last row is still filling. Views count board and thread page loads, including the JSON API. Reaped columns are what the reaper deleted for good; orphaned files with no post are counted under all boards only.</p>
 <table class="data">
-<tr><th>From (UTC)</th><th>Views</th><th>Threads</th><th>Replies</th></tr>
+<tr><th>From (UTC)</th><th>Views</th><th>Threads</th><th>Replies</th><th>Reaped posts</th><th>Reaped files</th></tr>
 {{range .Rows}}
 <tr>
 <td>{{.Label}}</td>
 <td><div class="bar"><div class="fill views" style="width: {{.ViewsPct}}%"></div></div>{{.Views}}</td>
 <td><div class="bar"><div class="fill threads" style="width: {{.ThreadsPct}}%"></div></div>{{.Threads}}</td>
 <td><div class="bar"><div class="fill replies" style="width: {{.RepliesPct}}%"></div></div>{{.Replies}}</td>
+<td><div class="bar"><div class="fill reaped" style="width: {{.ReapedPostsPct}}%"></div></div>{{.ReapedPosts}}</td>
+<td><div class="bar"><div class="fill reaped" style="width: {{.ReapedFilesPct}}%"></div></div>{{.ReapedFiles}}</td>
 </tr>
 {{end}}
-<tr class="total"><td>Total</td><td>{{.Series.Total.Views}}</td><td>{{.Series.Total.Threads}}</td><td>{{.Series.Total.Replies}}</td></tr>
+<tr class="total"><td>Total</td><td>{{.Series.Total.Views}}</td><td>{{.Series.Total.Threads}}</td><td>{{.Series.Total.Replies}}</td><td>{{.Series.Total.ReapedPosts}}</td><td>{{.Series.Total.ReapedFiles}}</td></tr>
 </table>
 </div>
