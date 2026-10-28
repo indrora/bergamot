@@ -20,6 +20,9 @@ type Thread struct {
 	Hidden bool `json:"hidden"`
 	// HiddenReason records why a thread was hidden (pruner or moderator).
 	HiddenReason string `json:"hidden_reason,omitempty"`
+	// HiddenAt is when it was hidden; the reaper measures retention from
+	// it. Zero on records from before it existed (Bumped is used then).
+	HiddenAt time.Time `json:"hidden_at,omitzero"`
 	// MaxAge overrides the board age limit when non-zero and shorter.
 	MaxAge time.Duration `json:"max_age,omitempty"`
 }
@@ -47,8 +50,9 @@ type Post struct {
 
 	Upload *Upload `json:"upload,omitempty"`
 
-	Hidden       bool   `json:"hidden"`
-	HiddenReason string `json:"hidden_reason,omitempty"`
+	Hidden       bool      `json:"hidden"`
+	HiddenReason string    `json:"hidden_reason,omitempty"`
+	HiddenAt     time.Time `json:"hidden_at,omitzero"` // see Thread.HiddenAt
 }
 
 // Upload describes a stored file. Files live on disk as <UUID><Ext>.
