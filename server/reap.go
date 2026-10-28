@@ -3,6 +3,7 @@ package server
 import (
 	"time"
 
+	"github.com/indrora/bergamot/config"
 	"github.com/indrora/bergamot/store"
 )
 
@@ -11,6 +12,10 @@ import (
 // the uploads directory for files no record points at. Everything it
 // removes is counted into the activity stats (reaped_posts and
 // reaped_files per board; orphan files under the pseudo-board "-").
+//
+// Boards are taken from the store, not only the config, so a board that
+// was removed from the config (without a purge) keeps having its dead
+// content collected, under board_defaults' retain.
 
 // OrphanBoard is the stats board name used for files with no record.
 const OrphanBoard = "-"
@@ -40,8 +45,7 @@ func hiddenSince(hiddenAt, fallback time.Time) time.Time {
 func (s *Server) Reap(now time.Time) ReapResult {
 	var r ReapResult
 	cfg := s.Cfg.Get()
-	for i := range cfg.Boards {
-		b := &cfg.Boards[i]
+	for _, b := range s.reapBoards(cfg, &r) {
 		if b.Retain <= 0 {
 			continue // retain 0 = keep hidden content forever
 		}
@@ -103,6 +107,31 @@ func (s *Server) Reap(now time.Time) ReapResult {
 	r.Files += files
 	r.Bytes += bytes
 	return r
+}
+
+// reapBoards returns the boards to collect: every configured board with
+// its own settings, then every board the store knows that the config no
+// longer lists, running under board_defaults.
+func (s *Server) reapBoards(cfg *config.Config, r *ReapResult) []*config.Board {
+	out := make([]*config.Board, 0, len(cfg.Boards))
+	known := make(map[string]bool, len(cfg.Boards))
+	for i := range cfg.Boards {
+		out = append(out, &cfg.Boards[i])
+		known[cfg.Boards[i].Name] = true
+	}
+	names, err := s.Store.Boards()
+	if err != nil {
+		s.Log.Errorw("reap: list boards", "err", err)
+		r.Errors++
+		return out
+	}
+	for _, name := range names {
+		if known[name] {
+			continue
+		}
+		out = append(out, &config.Board{Name: name, BoardSettings: cfg.BoardDefaults})
+	}
+	return out
 }
 
 // removeUploads deletes the files behind upload records and counts them.

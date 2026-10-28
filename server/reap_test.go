@@ -124,3 +124,41 @@ func TestReap(t *testing.T) {
 		t.Errorf("retain 0: %+v", r)
 	}
 }
+
+// A board dropped from the config still has its dead content collected,
+// using board_defaults' retain; its live content is left alone.
+func TestReapRemovedBoard(t *testing.T) {
+	s := testServer(t, config.Board{Name: "b", BoardSettings: config.BoardSettings{Retain: 24 * time.Hour, Pages: 10, ThreadsPerPage: 10}})
+	s.Cfg.Get().BoardDefaults.Retain = 24 * time.Hour
+	now := time.Now()
+	old := now.Add(-48 * time.Hour)
+	// "gone" is not in the config.
+	if err := s.Store.CreateThread(
+		&store.Thread{ID: 1, Board: "gone", Created: old, Bumped: old, Hidden: true, HiddenAt: old},
+		&store.Post{ID: 1, Board: "gone", Thread: 1, Created: old}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Store.CreateThread(
+		&store.Thread{ID: 2, Board: "gone", Created: old, Bumped: old},
+		&store.Post{ID: 2, Board: "gone", Thread: 2, Created: old}); err != nil {
+		t.Fatal(err)
+	}
+	r := s.Reap(now)
+	if r.Errors != 0 || r.Threads != 1 || r.Posts != 1 {
+		t.Fatalf("result = %+v", r)
+	}
+	if _, err := s.Store.GetThread("gone", 1); err == nil {
+		t.Error("hidden thread on removed board survived")
+	}
+	if _, err := s.Store.GetThread("gone", 2); err != nil {
+		t.Error("live thread on removed board was reaped")
+	}
+	// retain 0 in board_defaults keeps removed boards' content forever.
+	s.Cfg.Get().BoardDefaults.Retain = 0
+	if err := s.Store.PutThread(&store.Thread{ID: 2, Board: "gone", Created: old, Bumped: old, Hidden: true, HiddenAt: old}); err != nil {
+		t.Fatal(err)
+	}
+	if r := s.Reap(now); r.Threads != 0 {
+		t.Errorf("reaped with retain 0: %+v", r)
+	}
+}

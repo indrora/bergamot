@@ -164,8 +164,9 @@ when the request carries a valid mod cookie, same as the HTML.
   or demote themself. Removing a board takes it off every mod's board
   list, and removes the logins of mods who had only that board (the form
   names them first). By default the store is untouched: the board's keys
-  stay under the old name, the reaper ignores boards not in the config,
-  and a re-added board picks them up. With "purge" ticked the server
+  stay under the old name and a re-added board picks them up, while the
+  reaper keeps collecting its hidden content under `board_defaults`'
+  retain (it takes its board list from the store, not the config). With "purge" ticked the server
   runs `store.PurgeBoard` after the config write: every thread is
   deleted in its own transaction, then the id, stat and sequence keys are
   swept by prefix, then the upload files are removed. A crash midway

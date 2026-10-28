@@ -54,3 +54,25 @@ func TestReapHelpers(t *testing.T) {
 		t.Errorf("after delete: %v", ids)
 	}
 }
+
+func TestBoards(t *testing.T) {
+	st, err := Open(t.TempDir(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	now := time.Now()
+	for _, b := range []string{"zed", "a", "zed", "m-1"} {
+		id, _ := st.NextID(b)
+		if err := st.CreateThread(&Thread{ID: id, Board: b, Created: now, Bumped: now}, &Post{ID: id, Board: b, Thread: id, Created: now}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := st.Boards()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 3 || got[0] != "a" || got[1] != "m-1" || got[2] != "zed" {
+		t.Errorf("Boards = %v", got)
+	}
+}

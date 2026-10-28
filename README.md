@@ -132,7 +132,9 @@ raw data.
 
 Culled and moderated posts are only hidden at first. An hourly reaper
 deletes them, and their files, once they have been hidden longer than the
-board's `retain`, and removes upload files that no post refers to.
+board's `retain`, and removes upload files that no post refers to. It
+covers boards that have been removed from the config too, using the
+`retain` from `board_defaults`.
 
 See [DESIGN.md](DESIGN.md) for the decisions behind the layout.
 
