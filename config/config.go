@@ -400,15 +400,9 @@ func (m *Manager) Save(data []byte) error {
 	if _, err := Parse(data); err != nil {
 		return err
 	}
-	tmp := m.path + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o600); err != nil {
-		return fmt.Errorf("write config: %w", err)
-	}
-	if err := os.Rename(tmp, m.path); err != nil {
-		_ = os.Remove(tmp)
-		return fmt.Errorf("replace config: %w", err)
-	}
-	return m.Reload()
+	editMu.Lock()
+	defer editMu.Unlock()
+	return m.write(data)
 }
 
 // Watch polls the file's mtime and reloads on change until done is closed.
