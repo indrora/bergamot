@@ -14,6 +14,10 @@ go build -o bergamot ./cmd/bergamot
 ./bergamot --bind 127.0.0.1:8080 ./instance
 ```
 
+That first login is the only one you need to create by hand. Once an
+admin is logged in, boards and further staff logins are added, edited and
+removed from the admin UI (**Boards** and **Staff** on the admin home).
+
 Boards are at `/<name>/`, the moderator UI at `/admin/` (or on its own
 address with `--admin-bind`). The config file is reloaded live when it
 changes, whether from the admin UI or a text editor.
@@ -59,6 +63,16 @@ do anything on any board and manages the site-wide pages (bans, blocked
 hashes, config, monitor); a **mod** can act on posts and threads only on
 the boards listed under `boards:` (`["*"]` for all of them). A login with
 no `role` is an admin, so older configs keep working.
+
+Admins manage all of this from the admin UI: **Staff** adds and removes
+logins, sets passwords, roles and board assignments; **Boards** adds,
+edits and removes boards, with blank fields inheriting `board_defaults`.
+Both write the config file in place (comments and key order survive,
+blank lines between sections do not) and reload it. The raw YAML editor
+under **Config** remains for everything else. An admin cannot remove or
+demote their own login, and the last admin cannot be removed. Removing a
+board leaves its posts in the database; they reappear if a board of the
+same name is added again.
 
 ```yaml
 moderators:

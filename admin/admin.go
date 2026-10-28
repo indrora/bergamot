@@ -10,6 +10,8 @@
 //	bans.go    - IP / CIDR ban list
 //	hashes.go  - upload hash blocklist
 //	config.go  - in-browser config editor
+//	staff.go   - moderator logins, roles and board assignments
+//	boards.go  - board add / edit / remove
 //	stats.go   - activity over time (views, threads, replies)
 //
 // Request logging and the metrics monitor live on whichever listener the
@@ -105,6 +107,20 @@ func (a *Admin) NewApp(engine *html.Engine, static []fiber.Handler) *fiber.App {
 	app.Post("/hashes/remove", adminOnly(authz.ObjHashes, authz.ActManage), a.handleHashRemove)
 	app.Get("/config", adminOnly(authz.ObjConfig, authz.ActManage), a.handleConfigForm)
 	app.Post("/config", adminOnly(authz.ObjConfig, authz.ActManage), a.handleConfigSave)
+	staff := adminOnly(authz.ObjStaff, authz.ActManage)
+	app.Get("/staff", staff, a.handleStaff)
+	app.Get("/staff/new", staff, a.handleStaffNew)
+	app.Post("/staff/new", staff, a.handleStaffSave)
+	app.Get("/staff/:name", staff, a.handleStaffEdit)
+	app.Post("/staff/:name", staff, a.handleStaffSave)
+	app.Post("/staff/:name/remove", staff, a.handleStaffRemove)
+	boards := adminOnly(authz.ObjBoardConfig, authz.ActManage)
+	app.Get("/boards", boards, a.handleBoards)
+	app.Get("/boards/new", boards, a.handleBoardNew)
+	app.Post("/boards/new", boards, a.handleBoardSave)
+	app.Get("/boards/:board", boards, a.handleBoardEdit)
+	app.Post("/boards/:board", boards, a.handleBoardSave)
+	app.Post("/boards/:board/remove", boards, a.handleBoardRemove)
 	// The monitor middleware (server.Monitor) answers admins before the
 	// request gets here; anyone else lands on this route and gets a 403.
 	app.Get("/monitor", adminOnly(authz.ObjMonitor, authz.ActView), func(fiber.Ctx) error { return fiber.ErrNotFound })

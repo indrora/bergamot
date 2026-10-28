@@ -33,6 +33,8 @@ func TestAllowed(t *testing.T) {
 		{mod, SiteWide, ObjConfig, ActManage, false},
 		{mod, SiteWide, ObjMonitor, ActView, false},
 		{mod, SiteWide, ObjStats, ActAll, false},
+		{mod, SiteWide, ObjStaff, ActManage, false},
+		{mod, SiteWide, ObjBoardConfig, ActManage, false},
 		{star, "anything", ObjPost, "delete", true},
 		{star, SiteWide, ObjBans, ActManage, false},
 		// admins do everything, everywhere
@@ -43,6 +45,8 @@ func TestAllowed(t *testing.T) {
 		{admin, SiteWide, ObjConfig, ActManage, true},
 		{admin, SiteWide, ObjMonitor, ActView, true},
 		{admin, SiteWide, ObjStats, ActAll, true},
+		{admin, SiteWide, ObjStaff, ActManage, true},
+		{admin, SiteWide, ObjBoardConfig, ActManage, true},
 		// nobody / nonsense
 		{nil, "b", ObjPost, "hide", false},
 		{admin, "b", "", "hide", false},

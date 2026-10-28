@@ -1,0 +1,30 @@
+<div id="header"><h1>{{if .Form.IsNew}}Admin: add login{{else}}Admin: edit {{.Form.Name}}{{end}}</h1><p class="nav">[<a href="{{.Base}}/">Admin home</a>] [<a href="{{.Base}}/staff">Staff</a>]</p></div>
+<div id="content" class="adminpage">
+{{if .Error}}<p class="error">{{.Error}}</p>{{end}}
+<form method="post" action="{{.Base}}/staff/{{if .Form.IsNew}}new{{else}}{{.Form.Name}}{{end}}" class="adminform">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<h3>Login</h3>
+<div class="row"><label for="s-name">Name</label>{{if .Form.IsNew}}<input id="s-name" type="text" name="name" size="24" maxlength="64" value="{{.Form.Name}}">{{else}}<strong>{{.Form.Name}}</strong>{{if .Form.Self}} <span class="hint">(you)</span>{{end}}{{end}}</div>
+<div class="row"><label for="s-pw">Password</label><input id="s-pw" type="password" name="password" size="24" autocomplete="new-password"> <span class="hint">{{if .Form.IsNew}}at least 8 characters{{else}}leave blank to keep the current password{{end}}</span></div>
+<div class="row"><label for="s-pw2">Repeat</label><input id="s-pw2" type="password" name="password2" size="24" autocomplete="new-password"></div>
+<div class="row"><label for="s-cap">Capcode</label><input id="s-cap" type="text" name="capcode" size="16" maxlength="32" value="{{.Form.Capcode}}"> <span class="hint">shown on their posts when they tick "post with capcode"; blank = none</span></div>
+<h3>Permissions</h3>
+<div class="row"><label for="s-role">Role</label><select id="s-role" name="role"{{if .Form.Self}} disabled{{end}}>
+<option value="mod"{{if eq .Form.Role "mod"}} selected{{end}}>mod: posts and threads on the boards below</option>
+<option value="admin"{{if eq .Form.Role "admin"}} selected{{end}}>admin: everything, everywhere</option>
+</select>{{if .Form.Self}}<input type="hidden" name="role" value="{{.Form.Role}}"> <span class="hint">you cannot change your own role</span>{{end}}</div>
+<div class="row"><label>Boards</label><span class="hint">for mods only; ignored for admins</span></div>
+<div class="row"><label></label><input type="checkbox" id="s-all" name="allboards" value="1"{{if .Form.Star}} checked{{end}}> <label for="s-all" class="inline">every board, including ones added later</label></div>
+{{range .AllBoards}}
+<div class="row"><label></label><input type="checkbox" id="s-b-{{.Name}}" name="boards" value="{{.Name}}"{{if index $.Form.Boards .Name}} checked{{end}}> <label for="s-b-{{.Name}}" class="inline">/{{.Name}}/ {{.Title}}</label></div>
+{{end}}
+<div class="row"><label></label><input type="submit" value="{{if .Form.IsNew}}Add login{{else}}Save{{end}}"></div>
+</form>
+{{if and (not .Form.IsNew) (not .Form.Self)}}
+<h3>Remove</h3>
+<form method="post" action="{{.Base}}/staff/{{.Form.Name}}/remove" class="adminform">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<div class="row"><label for="s-confirm">Type <code>{{.Form.Name}}</code></label><input id="s-confirm" type="text" name="confirm" size="24"> <input type="submit" value="Remove login"></div>
+</form>
+{{end}}
+</div>

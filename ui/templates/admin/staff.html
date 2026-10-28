@@ -1,0 +1,19 @@
+<div id="header"><h1>Admin: staff</h1><p class="nav">[<a href="{{.Base}}/">Admin home</a>] [<a href="{{.Base}}/staff/new">Add login</a>]</p></div>
+<div id="content" class="adminpage">
+{{if .Flash}}<p class="flash">{{.Flash}}</p>{{end}}
+<p class="hint">Admins may do anything on every board and manage the site. Mods act on posts and threads of their boards only. Changes are written to the config file and take effect immediately.</p>
+<table class="data">
+<tr><th>Name</th><th>Role</th><th>Boards</th><th>Capcode</th><th></th></tr>
+{{range .Staff}}
+<tr>
+<td>{{.Name}}{{if eq .Name $.Mod}} <span class="hint">(you)</span>{{end}}</td>
+<td>{{.Role}}</td>
+<td>{{if .IsAdmin}}all{{else}}{{range $i, $b := .Boards}}{{if $i}}, {{end}}{{if eq $b "*"}}all{{else}}/{{$b}}/{{end}}{{end}}{{end}}</td>
+<td>{{.Capcode}}</td>
+<td><a href="{{$.Base}}/staff/{{.Name}}">edit</a></td>
+</tr>
+{{else}}
+<tr><td colspan="5">No logins configured.</td></tr>
+{{end}}
+</table>
+</div>

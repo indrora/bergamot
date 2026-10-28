@@ -1,0 +1,19 @@
+<div id="header"><h1>Admin: boards</h1><p class="nav">[<a href="{{.Base}}/">Admin home</a>] [<a href="{{.Base}}/boards/new">Add board</a>]</p></div>
+<div id="content" class="adminpage">
+{{if .Flash}}<p class="flash">{{.Flash}}</p>{{end}}
+<p class="hint">Boards inherit <code>board_defaults</code> from the config; edit a board to override individual settings. Removing a board hides it but keeps its posts in the database.</p>
+<table class="data">
+<tr><th>Board</th><th>Title</th><th>Description</th><th>Overrides</th><th></th></tr>
+{{range .Rows}}
+<tr>
+<td><a href="/{{.Name}}/">/{{.Name}}/</a></td>
+<td>{{.Title}}</td>
+<td>{{.Description}}</td>
+<td>{{.Overrides}}</td>
+<td><a href="{{$.Base}}/boards/{{.Name}}">edit</a> &middot; <a href="{{$.Base}}/board/{{.Name}}">threads</a></td>
+</tr>
+{{else}}
+<tr><td colspan="5">No boards.</td></tr>
+{{end}}
+</table>
+</div>

@@ -332,7 +332,7 @@ func settingNode(k BoardKey, text string) (*yaml.Node, error) {
 			return stringSeq(nil), nil
 		}
 		var items []string
-		for _, s := range strings.Split(text, ",") {
+		for s := range strings.SplitSeq(text, ",") {
 			if s = strings.TrimSpace(s); s != "" {
 				items = append(items, s)
 			}

@@ -4,7 +4,8 @@
 // Two roles exist. A "mod" may act on posts, threads and the board pages
 // of the boards listed in their config entry. An "admin" inherits that
 // for every board and additionally manages the site-wide pages (bans,
-// hash blocklist, config, monitor, all-board stats).
+// hash blocklist, config, monitor, all-board stats, staff and board
+// configuration).
 //
 // The role-to-permission policy is static and lives here. Which role a
 // moderator holds and which boards they moderate come from the config,
@@ -23,13 +24,15 @@ import (
 
 // Objects (what) and actions (how) used in policy and checks.
 const (
-	ObjPost    = "post"    // a post or thread on a board; act = admin action name or "capcode"
-	ObjBoard   = "board"   // a board's admin listing, hidden content, inline tools; act = ActView
-	ObjStats   = "stats"   // act = ActView (own boards) or ActAll (every board)
-	ObjBans    = "bans"    // site-wide; act = ActManage
-	ObjHashes  = "hashes"  // site-wide; act = ActManage
-	ObjConfig  = "config"  // site-wide; act = ActManage
-	ObjMonitor = "monitor" // site-wide; act = ActView
+	ObjPost        = "post"         // a post or thread on a board; act = admin action name or "capcode"
+	ObjBoard       = "board"        // a board's admin listing, hidden content, inline tools; act = ActView
+	ObjStats       = "stats"        // act = ActView (own boards) or ActAll (every board)
+	ObjBans        = "bans"         // site-wide; act = ActManage
+	ObjHashes      = "hashes"       // site-wide; act = ActManage
+	ObjConfig      = "config"       // site-wide; act = ActManage
+	ObjMonitor     = "monitor"      // site-wide; act = ActView
+	ObjStaff       = "staff"        // site-wide; moderator logins and roles; act = ActManage
+	ObjBoardConfig = "board-config" // site-wide; add/edit/remove boards; act = ActManage
 
 	ActView   = "view"
 	ActManage = "manage"
@@ -69,6 +72,8 @@ var policy = [][]string{
 	{config.RoleAdmin, ObjHashes, ActManage},
 	{config.RoleAdmin, ObjConfig, ActManage},
 	{config.RoleAdmin, ObjMonitor, ActView},
+	{config.RoleAdmin, ObjStaff, ActManage},
+	{config.RoleAdmin, ObjBoardConfig, ActManage},
 }
 
 // grouping: admin inherits everything a mod can do.

@@ -68,7 +68,19 @@ Each board may set `css`: a bare filename is linked as `/static/<name>`
 `http` is linked as is.
 
 Moderator passwords are stored as bcrypt hashes. `bergamot --hash-password`
-prints a hash for pasting into the config.
+prints a hash for pasting into the config; the admin Staff pages hash a
+typed password themselves.
+
+Structured edits (`config.Manager.PutBoard`, `PutModerator`, `DeleteBoard`,
+`DeleteModerator`) work on the yaml.v3 node tree of the current file
+rather than re-marshalling the `Config` struct, so comments and key order
+outside the touched entry survive; yaml.v3 drops blank lines between
+sections, and comments inside the edited entry are lost. A board entry is
+rewritten with only the keys the form left non-blank, so a board keeps
+inheriting `board_defaults` for everything else. Edits are serialised by
+a package-level lock, re-validated as a whole before the atomic write, and
+may carry an extra invariant check (the staff pages refuse a config with
+no admin left).
 
 ## Boards and threads
 
@@ -132,7 +144,8 @@ when the request carries a valid mod cookie, same as the HTML.
   static and built in: a mod may act on posts and threads (`post:*`), see
   a board's admin listing and hidden content (`board:view`) and its stats;
   an admin inherits that for every board and holds the site-wide objects
-  (`bans`, `hashes`, `config`, `monitor`, all-board `stats`). Which role a
+  (`bans`, `hashes`, `config`, `monitor`, `staff`, `board-config`,
+  all-board `stats`). Which role a
   login has and which boards a mod covers come from the config and are
   read per request, so reloads apply at once. Site-wide admin routes are
   gated by the Fiber casbin middleware with the role as subject; board
@@ -145,6 +158,15 @@ when the request carries a valid mod cookie, same as the HTML.
   same-site path, and return to where the moderator was.
 - Bans are single IPs or CIDR ranges. Lookup tries the exact IP first,
   then scans range entries. The post page can ban the poster's /N range.
+- Staff and board management pages (`/staff`, `/boards`, admin-only) are
+  forms over the structured config edits above. Removals require typing
+  the entry's name; there is no JavaScript confirm. An admin cannot remove
+  or demote themself. Removing a board does not touch the store: its keys
+  stay under the old name and the reaper ignores boards not in the config.
+- Planned: passkey (WebAuthn) login for admins, as the only factor. The
+  natural shape is a `passkeys:` list on each moderator entry registered
+  from the Staff edit page, with `password_hash` becoming optional once a
+  login has at least one credential.
 
 ## Badger key layout
 

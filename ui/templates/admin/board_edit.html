@@ -1,0 +1,29 @@
+<div id="header"><h1>{{if .Form.IsNew}}Admin: add board{{else}}Admin: edit /{{.Form.Name}}/{{end}}</h1><p class="nav">[<a href="{{.Base}}/">Admin home</a>] [<a href="{{.Base}}/boards">Boards</a>]</p></div>
+<div id="content" class="adminpage">
+{{if .Error}}<p class="error">{{.Error}}</p>{{end}}
+<form method="post" action="{{.Base}}/boards/{{if .Form.IsNew}}new{{else}}{{.Form.Name}}{{end}}" class="adminform wide">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<h3>Board</h3>
+<div class="row"><label for="b-name">Name</label>{{if .Form.IsNew}}<input id="b-name" type="text" name="name" size="12" maxlength="32" value="{{.Form.Name}}"> <span class="hint">URL slug: a-z, 0-9, dashes. Cannot be changed later.</span>{{else}}<strong>/{{.Form.Name}}/</strong>{{end}}</div>
+<div class="row"><label for="b-title">Title</label><input id="b-title" type="text" name="title" size="40" maxlength="80" value="{{.Form.Title}}"> <span class="hint">blank = the name</span></div>
+<div class="row"><label for="b-desc">Description</label><input id="b-desc" type="text" name="description" size="60" maxlength="200" value="{{.Form.Description}}"></div>
+<h3>Settings</h3>
+<p class="hint">Blank fields inherit <code>board_defaults</code>; the inherited value is shown in brackets. Durations use Go syntax (<code>72h</code>, <code>30m</code>, <code>0s</code>).</p>
+{{range .Form.Settings}}
+<div class="row"><label for="b-{{.Key}}">{{.Key}}</label>{{if eq .Kind "bool"}}<select id="b-{{.Key}}" name="{{.Key}}">
+<option value=""{{if eq .Value ""}} selected{{end}}>inherit [{{.Default}}]</option>
+<option value="true"{{if eq .Value "true"}} selected{{end}}>true</option>
+<option value="false"{{if eq .Value "false"}} selected{{end}}>false</option>
+</select>{{else}}<input id="b-{{.Key}}" type="text" name="{{.Key}}" size="{{if eq .Kind "list" "string"}}40{{else}}10{{end}}" value="{{.Value}}"> <span class="hint">[{{.Default}}]</span>{{end}} <span class="hint">{{.Help}}</span></div>
+{{end}}
+<div class="row"><label></label><input type="submit" value="{{if .Form.IsNew}}Add board{{else}}Save{{end}}"></div>
+</form>
+{{if not .Form.IsNew}}
+<h3>Remove</h3>
+<p class="hint">The board disappears from the site and the admin. Its threads and files stay in the database and return if a board named <code>{{.Form.Name}}</code> is added again. Mods assigned only to this board must be reassigned first.</p>
+<form method="post" action="{{.Base}}/boards/{{.Form.Name}}/remove" class="adminform wide">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<div class="row"><label for="b-confirm">Type <code>{{.Form.Name}}</code></label><input id="b-confirm" type="text" name="confirm" size="12"> <input type="submit" value="Remove board"></div>
+</form>
+{{end}}
+</div>
