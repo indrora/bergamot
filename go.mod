@@ -3,7 +3,9 @@ module github.com/indrora/bergamot
 go 1.26.0
 
 require (
+	github.com/casbin/casbin/v3 v3.11.0
 	github.com/dgraph-io/badger/v4 v4.9.6
+	github.com/gofiber/contrib/v3/casbin/v2 v2.0.7
 	github.com/gofiber/contrib/v3/monitor v1.2.3
 	github.com/gofiber/contrib/v3/zap v1.0.15
 	github.com/gofiber/fiber/v3 v3.6.1
@@ -21,6 +23,8 @@ require (
 	github.com/bep/godartsass/v2 v2.5.0 // indirect
 	github.com/bep/golibsass v1.2.0 // indirect
 	github.com/bits-and-blooms/bitset v1.24.5 // indirect
+	github.com/bmatcuk/doublestar/v4 v4.10.3 // indirect
+	github.com/casbin/govaluate v1.10.0 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
 	github.com/dgraph-io/ristretto/v2 v2.2.0 // indirect
 	github.com/dustin/go-humanize v1.0.1 // indirect
