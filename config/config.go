@@ -83,13 +83,46 @@ func (b *Board) CSSHref() string {
 	return "/static/" + b.CSS
 }
 
-// Moderator is an admin login.
+// Moderator roles.
+const (
+	// RoleAdmin may do anything, on every board and site-wide.
+	RoleAdmin = "admin"
+	// RoleMod may act on posts and threads of the boards it is assigned.
+	RoleMod = "mod"
+)
+
+// Moderator is a staff login.
 type Moderator struct {
 	Name string `yaml:"name"`
 	// PasswordHash is a bcrypt hash. Use `bergamot --hash-password`.
 	PasswordHash string `yaml:"password_hash"`
 	// Capcode is appended to the moderator's posts, e.g. "Mod".
 	Capcode string `yaml:"capcode"`
+	// Role is RoleAdmin or RoleMod. Left empty it means admin, so configs
+	// from before roles existed keep working; Validate fills it in.
+	Role string `yaml:"role"`
+	// Boards lists the boards a mod may moderate. "*" means every board.
+	// Ignored for admins, who moderate everything.
+	Boards []string `yaml:"boards"`
+}
+
+// IsAdmin reports whether the moderator holds the admin role.
+func (m *Moderator) IsAdmin() bool { return m != nil && m.Role == RoleAdmin }
+
+// Moderates reports whether the moderator may act on the named board.
+func (m *Moderator) Moderates(board string) bool {
+	if m == nil || board == "" {
+		return false
+	}
+	if m.IsAdmin() {
+		return true
+	}
+	for _, b := range m.Boards {
+		if b == "*" || b == board {
+			return true
+		}
+	}
+	return false
 }
 
 // Uploads configures the upload pipeline.
@@ -221,9 +254,32 @@ func (c *Config) Validate() error {
 			return fmt.Errorf("board %q: css must not contain '..'", b.Name)
 		}
 	}
-	for i, m := range c.Moderators {
+	modNames := map[string]bool{}
+	for i := range c.Moderators {
+		m := &c.Moderators[i]
 		if m.Name == "" || m.PasswordHash == "" {
 			return fmt.Errorf("moderator %d: name and password_hash are required", i)
+		}
+		if modNames[m.Name] {
+			return fmt.Errorf("moderator %q: duplicate name", m.Name)
+		}
+		modNames[m.Name] = true
+		switch m.Role {
+		case "":
+			m.Role = RoleAdmin // pre-roles configs had only full-access logins
+		case RoleAdmin, RoleMod:
+		default:
+			return fmt.Errorf("moderator %q: role must be %q or %q", m.Name, RoleAdmin, RoleMod)
+		}
+		if m.Role == RoleMod {
+			if len(m.Boards) == 0 {
+				return fmt.Errorf("moderator %q: a mod needs at least one board (or \"*\")", m.Name)
+			}
+			for _, b := range m.Boards {
+				if b != "*" && !seen[b] {
+					return fmt.Errorf("moderator %q: no such board %q", m.Name, b)
+				}
+			}
 		}
 	}
 	if c.Uploads.MaxSize <= 0 {
@@ -425,10 +481,18 @@ boards:
     title: Random
     description: The default board.
 
-# Add moderators with hashes from: bergamot --hash-password
+# Add moderators with hashes from: bergamot --hash-password.
+# role: admin (everything, everywhere; the default when omitted) or
+#       mod   (posts and threads on the boards listed under boards:)
 moderators: []
 #  - name: alice
 #    password_hash: "$2a$10$..."
+#    role: admin
+#    capcode: Admin
+#  - name: bob
+#    password_hash: "$2a$10$..."
+#    role: mod
+#    boards: [b]          # or ["*"] for every board
 #    capcode: Mod
 
 uploads:
